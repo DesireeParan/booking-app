@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\BorrowBook;
+use App\Actions\RenewLoan;
 use App\Actions\ReturnBook;
 use App\Exceptions\BorrowingRefused;
+use App\Exceptions\RenewalRefused;
 use App\Exceptions\ReturnRefused;
+use App\Http\Requests\RenewLoanAtDeskRequest;
 use App\Http\Requests\ReturnLoanRequest;
 use App\Http\Requests\StoreLoanRequest;
 use App\Models\BookCopy;
@@ -61,5 +64,26 @@ class LoanController extends Controller
         }
 
         return back()->with('success', __('Return recorded.'));
+    }
+
+    /**
+     * Renew a member's loan on their behalf at the desk.
+     *
+     * The same RenewLoan action as the member's own page, with no staff
+     * exemption: a refusal comes back as a validation error on the loan id.
+     *
+     * @throws ValidationException
+     */
+    public function renew(RenewLoanAtDeskRequest $request, Loan $loan, RenewLoan $renewLoan): RedirectResponse
+    {
+        try {
+            $renewLoan->handle($loan, $request->user());
+        } catch (RenewalRefused $refusal) {
+            throw ValidationException::withMessages([
+                'loan_id' => $refusal->getMessage(),
+            ]);
+        }
+
+        return back()->with('success', __('Loan renewed.'));
     }
 }

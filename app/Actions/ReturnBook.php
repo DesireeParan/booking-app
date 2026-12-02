@@ -3,7 +3,6 @@
 namespace App\Actions;
 
 use App\Enums\CopyStatus;
-use App\Enums\ReservationStatus;
 use App\Exceptions\CopyCannotBeReturned;
 use App\Exceptions\CopyRecordInconsistent;
 use App\Exceptions\LoanAlreadyReturned;
@@ -11,7 +10,6 @@ use App\Exceptions\ReturnRefused;
 use App\Models\BookCopy;
 use App\Models\Fine;
 use App\Models\Loan;
-use App\Models\Reservation;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +24,10 @@ use Illuminate\Support\Facades\DB;
  */
 class ReturnBook
 {
-    public function __construct(private CalculateLateFine $lateFine) {}
+    public function __construct(
+        private CalculateLateFine $lateFine,
+        private PromoteNextReservation $promoteNextReservation,
+    ) {}
 
     /**
      * Record the return, or refuse with a ReturnRefused exception.
@@ -65,9 +66,11 @@ class ReturnBook
 
             $this->chargeLateFine($lockedLoan, $copy, $returnedAt);
 
-            $promoted = $this->promoteNextWaitingReservation($copy, $returnedAt);
-
-            $copy->update(['status' => $promoted ? CopyStatus::OnHold : CopyStatus::Available]);
+            // Hands the copy to the next member in line, or puts it back on
+            // the shelf, and sets its status either way. CancelReservation
+            // frees a copy through the same action, so a returned copy and a
+            // cancelled hold are treated identically.
+            $this->promoteNextReservation->handle($copy, $returnedAt);
 
             return $lockedLoan;
         });
@@ -86,54 +89,6 @@ class ReturnBook
 
         if ($amount > 0) {
             Fine::create(['loan_id' => $loan->getKey(), 'amount' => $amount]);
-        }
-    }
-
-    /**
-     * Keep the copy for the member who has waited longest for this book.
-     *
-     * "Longest" is the lowest reservation id among the book's waiting
-     * reservations. The reservation is claimed with an update that only
-     * matches while it is still waiting, so when two copies of the same book
-     * come back at the same moment they cannot both claim the same member:
-     * the one that loses finds nothing changed and moves on to the next
-     * member in line.
-     *
-     * @return bool Whether a reservation was promoted.
-     */
-    private function promoteNextWaitingReservation(BookCopy $copy, CarbonInterface $returnedAt): bool
-    {
-        $alreadyTried = 0;
-
-        while (true) {
-            $next = Reservation::query()
-                ->where('book_id', $copy->book_id)
-                ->where('status', ReservationStatus::Waiting)
-                ->where('id', '>', $alreadyTried)
-                ->orderBy('id')
-                ->first();
-
-            if ($next === null) {
-                return false;
-            }
-
-            $claimed = Reservation::query()
-                ->whereKey($next->getKey())
-                ->where('status', ReservationStatus::Waiting)
-                ->update([
-                    'status' => ReservationStatus::Ready,
-                    'copy_id' => $copy->getKey(),
-                    'notified_at' => $returnedAt,
-                    'expires_at' => $returnedAt->copy()->addDays((int) config('library.hold_days')),
-                ]);
-
-            if ($claimed > 0) {
-                return true;
-            }
-
-            // Somebody else got there first. Only look further down the queue,
-            // so the loop always moves forward and cannot spin on one row.
-            $alreadyTried = $next->getKey();
         }
     }
 }

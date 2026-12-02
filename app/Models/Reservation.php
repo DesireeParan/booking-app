@@ -47,7 +47,11 @@ class Reservation extends Model
      * The position is one correlated subquery attached to the SELECT that
      * fetches the page, so a page of ten reservations is still a single
      * query rather than a count per row. A reservation that is not waiting
-     * has no place in a queue, so it comes back as null.
+     * has no place in a queue, so it comes back as null: the subquery counts
+     * nothing for it rather than handing it the number it would have had.
+     * Reading the attribute is therefore enough, and no caller has to
+     * re-check the status to avoid showing a queue place to a member whose
+     * reservation is already ready, fulfilled, expired or cancelled.
      *
      * @param  Builder<$this>  $query
      */
@@ -57,7 +61,7 @@ class Reservation extends Model
             ->addSelect('reservations.*')
             ->addSelect(['queue_position' => self::query()
                 ->from('reservations as ahead')
-                ->selectRaw('count(*) + 1')
+                ->selectRaw('case when reservations.status = ? then count(*) + 1 end', [ReservationStatus::Waiting->value])
                 ->whereColumn('ahead.book_id', 'reservations.book_id')
                 ->whereColumn('ahead.id', '<', 'reservations.id')
                 ->where('ahead.status', ReservationStatus::Waiting)

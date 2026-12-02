@@ -2,9 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\RenewLoan;
+use App\Exceptions\RenewalRefused;
 use App\Http\Requests\IndexMyLoanRequest;
+use App\Http\Requests\RenewMyLoanRequest;
 use App\Http\Resources\LoanResource;
+use App\Models\Loan;
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,8 +40,7 @@ class MyLoanController extends Controller
             ->when($filters['status'] === 'returned', fn (Builder $query) => $query
                 ->whereNotNull('returned_at'))
             ->when($filters['status'] === 'overdue', fn (Builder $query) => $query
-                ->whereNull('returned_at')
-                ->where('due_at', '<', now()))
+                ->overdue())
             ->when($filters['status'] === null, fn (Builder $query) => $query
                 ->orderByRaw('case when returned_at is null then 0 else 1 end'))
             ->orderByDesc('borrowed_at')
@@ -47,5 +52,27 @@ class MyLoanController extends Controller
             'loans' => LoanResource::collection($loans),
             'filters' => $filters,
         ]);
+    }
+
+    /**
+     * Renew one of the member's own loans.
+     *
+     * Whose loan it is was settled by the form request through the policy. The
+     * rules are in RenewLoan; a refusal comes back as a validation error on
+     * `loan`, so the reason reaches the page like any other mistake.
+     *
+     * @throws ValidationException
+     */
+    public function renew(RenewMyLoanRequest $request, Loan $loan, RenewLoan $renewLoan): RedirectResponse
+    {
+        try {
+            $renewLoan->handle($loan, $request->user());
+        } catch (RenewalRefused $refusal) {
+            throw ValidationException::withMessages([
+                'loan' => $refusal->getMessage(),
+            ]);
+        }
+
+        return back()->with('success', __('Loan renewed.'));
     }
 }

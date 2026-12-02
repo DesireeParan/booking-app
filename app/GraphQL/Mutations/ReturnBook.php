@@ -3,6 +3,7 @@
 namespace App\GraphQL\Mutations;
 
 use App\Actions\ReturnBook as ReturnBookAction;
+use App\GraphQL\ActingUser;
 use App\Models\Loan;
 use Nuwave\Lighthouse\Execution\ResolveInfo;
 use Nuwave\Lighthouse\Support\Contracts\GraphQLContext;
@@ -28,6 +29,6 @@ class ReturnBook
     ): Loan {
         $loan = Loan::query()->findOrFail($args['loanId']);
 
-        return $this->returnBook->handle($loan, $context->user());
+        return $this->returnBook->handle($loan, ActingUser::from($context));
     }
 }

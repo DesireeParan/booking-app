@@ -55,7 +55,7 @@ class BorrowBook
                 throw BorrowLimitReached::forMember($member, $limit);
             }
 
-            if ($member->loans()->whereNull('returned_at')->where('due_at', '<', now())->exists()) {
+            if ($member->loans()->overdue()->exists()) {
                 throw MemberHasOverdueLoan::forMember($member);
             }
 

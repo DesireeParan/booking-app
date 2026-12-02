@@ -116,6 +116,52 @@ fails.
 - Anything about the lock if the code is run on SQLite, where the locks do
   nothing at all.
 
+### What the renewal lock tests prove, and what they do not
+
+`tests/Concurrency/RenewLockContentionTest.php` uses the same two-connection
+method, with `renew-worker.php` as the second connection. It checks that a renewal
+blocks on the copy's row lock and then decides on what the first transaction
+committed, in three situations: a second renewal of the same loan, a return of the
+same loan, and a reservation of the same book.
+
+**It proves:** `RenewLoan` takes the copy lock before it checks anything, so a
+renewal that overlaps one of those waits for it and then sees the committed
+result, and the loan is extended at most once.
+
+**It now proves the renewal/reservation race end to end, with both sides real.**
+The reserving side is `App\Actions\ReserveBook`, running in the test's own open
+transaction; the renewing side is `App\Actions\RenewLoan`, running in a separate
+process on its own connection. Neither is played by hand. A second test runs the
+two in the opposite order (renewal first, reservation after) and checks the
+result is consistent that way round too: exactly one of the pair succeeds,
+never both and never neither.
+
+The last test is still a **control**, and is deliberately not a test of
+`ReserveBook`: it writes a reservation by hand *without* the copy lock and shows
+that the renewal then goes straight through, so both succeed. It exists to make
+the dependency visible — it is what the first test would look like if the lock
+were ever removed from `ReserveBook`.
+
+### What the reservation lock tests prove, and what they do not
+
+`tests/Concurrency/ReserveLockContentionTest.php` does the same for the
+reserving side, with `reserve-worker.php` as the second connection: a
+reservation arriving while the only copy is being returned, two members
+reserving one book at once, and one member reserving the same book twice at
+once.
+
+**It proves:** `ReserveBook` locks the book's copies before it checks anything,
+so a reservation that overlaps a return or another reservation waits and then
+decides on the committed result. Two members get distinct queue places; one
+member gets one reservation.
+
+**It does not prove:**
+
+- Anything about a hold expiring. Nothing expires holds yet (see "Known gaps"
+  in `docs/business-rules.md`), so there is no code to race against.
+- That no other interleaving is wrong, for the same reasons as the borrowing
+  tests above: one deterministic order of events each, not a load test.
+
 ### Checking by hand
 
 To watch the same wait in two `psql` sessions against the test database

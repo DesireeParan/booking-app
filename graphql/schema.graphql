@@ -177,6 +177,24 @@ type Mutation {
         "The loan being returned."
         loanId: ID! @rules(apply: ["integer", "exists:loans,id"])
     ): Loan! @guard @canModel(ability: "checkIn", model: "App\\Models\\Loan")
+
+    "Renew one of your own loans, adding the library's renewal period to its current due date. Refusals come back as errors carrying the reason. A loan that does not exist and a loan that is not yours both come back as the same unauthorized error, so ids cannot be probed."
+    renewLoan(
+        "The loan being renewed."
+        loanId: ID! @rules(apply: ["integer"])
+    ): Loan! @guard @canFind(ability: "renew", find: "loanId", model: "App\\Models\\Loan", action: EXCEPTION_NOT_AUTHORIZED)
+
+    "Join the queue for a book. The reservation is always placed for the signed-in member, so there is no member argument and nobody can queue on another member's behalf. Refusals come back as errors carrying the reason."
+    reserveBook(
+        "The book being reserved."
+        bookId: ID! @rules(apply: ["integer", "exists:books,id"])
+    ): Reservation! @guard
+
+    "Cancel a reservation: your own, or any of them if you are staff. A ready hold gives its copy back to the next member waiting, or to the shelf. A reservation that does not exist and one you may not cancel both come back as the same unauthorized error, so ids cannot be probed."
+    cancelReservation(
+        "The reservation being cancelled."
+        reservationId: ID! @rules(apply: ["integer"])
+    ): Reservation! @guard @canFind(ability: "cancel", find: "reservationId", model: "App\\Models\\Reservation", action: EXCEPTION_NOT_AUTHORIZED)
 }
 
 "A copy a member has borrowed, whether it is still out or already back."

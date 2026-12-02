@@ -2,10 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CancelReservation;
 use App\Enums\ReservationStatus;
+use App\Exceptions\ReservationRefused;
+use App\Http\Requests\CancelMyReservationRequest;
 use App\Http\Requests\IndexMyReservationRequest;
 use App\Http\Resources\ReservationResource;
+use App\Models\Reservation;
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -51,5 +57,31 @@ class MyReservationController extends Controller
             'reservations' => ReservationResource::collection($reservations),
             'filters' => $filters,
         ]);
+    }
+
+    /**
+     * Cancel a reservation: the member's own, or any of them for staff.
+     *
+     * Whose reservation it is was settled by the form request through
+     * ReservationPolicy::cancel. The rules, and giving back a copy that was
+     * being held, live in CancelReservation; a refusal comes back as a
+     * validation error on `reservation`.
+     *
+     * @throws ValidationException
+     */
+    public function destroy(
+        CancelMyReservationRequest $request,
+        Reservation $reservation,
+        CancelReservation $cancelReservation,
+    ): RedirectResponse {
+        try {
+            $cancelReservation->handle($reservation, $request->user());
+        } catch (ReservationRefused $refusal) {
+            throw ValidationException::withMessages([
+                'reservation' => $refusal->getMessage(),
+            ]);
+        }
+
+        return back()->with('success', __('Reservation cancelled.'));
     }
 }

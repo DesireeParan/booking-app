@@ -55,4 +55,29 @@ return [
     */
     'hold_days' => 3,
 
+    /*
+    | The most live reservations (waiting or ready) a member may hold at once.
+    |
+    | Set to match max_active_loans, 3: a reservation is a claim on a future
+    | loan, so letting a member queue for more books than they could ever have
+    | out at the same time only lets them hold up queues they cannot clear.
+    | Reservations that are finished (fulfilled, expired, cancelled) do not
+    | count, so this limits what a member is holding, not what they have ever
+    | reserved. See docs/business-rules.md.
+    */
+    'max_reservations' => 3,
+
+    /*
+    | How many times one loan may be renewed. The limit is read by RenewLoan
+    | and nowhere else: the can_renew flag on the loans page asks that action
+    | rather than carrying a copy of this number.
+    */
+    'max_renewals' => 1,
+
+    /*
+    | How many days a renewal adds. They are added to the loan's CURRENT due
+    | date, not to the day the member asked; see docs/business-rules.md.
+    */
+    'renewal_days' => 7,
+
 ];

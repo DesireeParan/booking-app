@@ -86,3 +86,19 @@ test('the book and user queries refuse an id that is not a number with a validat
         ', ['id' => $id])
         ->assertGraphQLValidationKeys(['id']);
 })->with('bad ids');
+
+test('renewLoan refuses an id that is not a number with a validation error and writes nothing', function (string $id) {
+    $loan = Loan::factory()->create();
+
+    $this->actingAs($loan->user)
+        ->graphQL(/** @lang GraphQL */ '
+            mutation ($loanId: ID!) {
+                renewLoan(loanId: $loanId) {
+                    id
+                }
+            }
+        ', ['loanId' => $id])
+        ->assertGraphQLValidationKeys(['loanId']);
+
+    expect($loan->fresh()->renewals)->toBe(0);
+})->with('bad ids');
