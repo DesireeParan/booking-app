@@ -11,6 +11,10 @@ defineProps<{
         created_at: string | null;
     }[];
     newToken: string | null;
+    help: {
+        purpose: string;
+        graphiql: string;
+    };
 }>();
 
 const form = useForm({
@@ -34,6 +38,10 @@ const revoke = (id: number) => {
         <Head title="API tokens" />
 
         <h1>API tokens</h1>
+
+        <p>{{ help.purpose }}</p>
+        <p>{{ help.graphiql }}</p>
+        <pre>{ "Authorization": "Bearer YOUR_TOKEN" }</pre>
 
         <div v-if="newToken">
             <p>

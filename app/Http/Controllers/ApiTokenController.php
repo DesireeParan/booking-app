@@ -79,6 +79,10 @@ class ApiTokenController extends Controller
         return Inertia::render('settings/Tokens', [
             'tokens' => $tokens,
             'newToken' => $newToken,
+            'help' => [
+                'purpose' => __('API tokens let other programs, such as GraphiQL, use your account without your password. Create a separate token for each tool, and revoke it when you no longer need it.'),
+                'graphiql' => __('To use a token in GraphiQL, open the Headers panel at the bottom of the editor and add the Authorization header below, replacing YOUR_TOKEN with the token you copied.'),
+            ],
         ]);
     }
 }

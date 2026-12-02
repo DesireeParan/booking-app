@@ -15,5 +15,7 @@
     "You already have :limit books on loan. Please return one before borrowing another.": "Mayroon ka nang :limit aklat na hiniram. Isauli muna ang isa bago manghiram ng iba.",
     "You have an overdue book. Please return it before borrowing another.": "Mayroon kang aklat na lampas na sa takdang petsa ng pagsauli. Isauli muna ito bago manghiram ng iba.",
     "You have an unpaid fine. Please pay it before borrowing another book.": "Mayroon kang hindi pa nababayarang multa. Bayaran muna ito bago manghiram ng aklat.",
-    "Token revoked.": "Naalis na ang token."
+    "Token revoked.": "Naalis na ang token.",
+    "API tokens let other programs, such as GraphiQL, use your account without your password. Create a separate token for each tool, and revoke it when you no longer need it.": "Hinahayaan ng mga API token ang ibang programa, tulad ng GraphiQL, na gamitin ang iyong account nang hindi kailangan ang iyong password. Gumawa ng hiwalay na token para sa bawat tool, at alisin ito kapag hindi mo na kailangan.",
+    "To use a token in GraphiQL, open the Headers panel at the bottom of the editor and add the Authorization header below, replacing YOUR_TOKEN with the token you copied.": "Para gumamit ng token sa GraphiQL, buksan ang Headers panel sa ibaba ng editor at idagdag ang Authorization header sa ibaba, at palitan ang YOUR_TOKEN ng token na kinopya mo."
 }

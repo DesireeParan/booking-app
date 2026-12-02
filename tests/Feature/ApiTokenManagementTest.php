@@ -38,6 +38,23 @@ test('the page lists only the member own tokens, with only name, last used and c
                 ->has('created_at')));
 });
 
+test('the help text is shown in the member saved language', function (string $locale) {
+    $member = User::factory()->create(['locale' => $locale]);
+
+    $this->actingAs($member)
+        ->get(route('settings.tokens.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('help.purpose', __('API tokens let other programs, such as GraphiQL, use your account without your password. Create a separate token for each tool, and revoke it when you no longer need it.', [], $locale))
+            ->where('help.graphiql', __('To use a token in GraphiQL, open the Headers panel at the bottom of the editor and add the Authorization header below, replacing YOUR_TOKEN with the token you copied.', [], $locale)));
+})->with(['en', 'fil']);
+
+test('the Filipino help text is actually translated', function () {
+    $this->actingAs(User::factory()->create(['locale' => 'fil']))
+        ->get(route('settings.tokens.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('help.purpose', fn (string $text): bool => str_starts_with($text, 'Hinahayaan')));
+});
+
 test('creating a token shows the plain value once and stores only its hash', function () {
     $member = User::factory()->create();
 

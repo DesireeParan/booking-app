@@ -15,5 +15,7 @@
     "You already have :limit books on loan. Please return one before borrowing another.": "You already have :limit books on loan. Please return one before borrowing another.",
     "You have an overdue book. Please return it before borrowing another.": "You have an overdue book. Please return it before borrowing another.",
     "You have an unpaid fine. Please pay it before borrowing another book.": "You have an unpaid fine. Please pay it before borrowing another book.",
-    "Token revoked.": "Token revoked."
+    "Token revoked.": "Token revoked.",
+    "API tokens let other programs, such as GraphiQL, use your account without your password. Create a separate token for each tool, and revoke it when you no longer need it.": "API tokens let other programs, such as GraphiQL, use your account without your password. Create a separate token for each tool, and revoke it when you no longer need it.",
+    "To use a token in GraphiQL, open the Headers panel at the bottom of the editor and add the Authorization header below, replacing YOUR_TOKEN with the token you copied.": "To use a token in GraphiQL, open the Headers panel at the bottom of the editor and add the Authorization header below, replacing YOUR_TOKEN with the token you copied."
 }
