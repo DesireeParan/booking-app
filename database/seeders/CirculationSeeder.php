@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Actions\CalculateLateFine;
 use App\Enums\CopyStatus;
 use App\Enums\Role;
 use App\Models\Book;
@@ -21,20 +22,14 @@ use Illuminate\Support\Collection;
 class CirculationSeeder extends Seeder
 {
     /**
-     * The daily charge applied to an overdue loan.
-     *
-     * Hardcoded here on purpose: the real calculation is Phase 2 business
-     * logic and does not belong in a seeder.
-     */
-    private const FINE_PER_DAY_LATE = 10;
-
-    /**
      * Run the database seeds.
      *
      * Requires UserSeeder and CatalogueSeeder to have run first.
      */
     public function run(): void
     {
+        $calculateLateFine = app(CalculateLateFine::class);
+
         $member = User::where('email', 'member@library.test')->firstOrFail();
         $miguel = User::where('email', 'miguel@library.test')->firstOrFail();
 
@@ -42,16 +37,22 @@ class CirculationSeeder extends Seeder
         $overdueLoan = $this->lendOverdueCopy($member);
         $this->lendActiveCopy($miguel);
 
+        // Still out and overdue: the fine is what returning it right now would charge.
         Fine::factory()->unpaid()->for($overdueLoan)->create([
-            'amount' => $overdueLoan->due_at->diffInDays(now()) * self::FINE_PER_DAY_LATE,
+            'amount' => $calculateLateFine->handle($overdueLoan->due_at, now(), $overdueLoan->bookCopy->book),
         ]);
 
         $returnedLoans = $this->otherMembers()->map(
             fn (User $user) => $this->lendAndTakeBack($user),
         );
 
-        Fine::factory()->paid()->for($returnedLoans->first())->create([
-            'amount' => 2 * self::FINE_PER_DAY_LATE,
+        // One of the returned loans came back two days late, so it carries a
+        // fine, already paid. The factory's returned loans are on time.
+        $lateLoan = $returnedLoans->first();
+        $lateLoan->update(['returned_at' => $lateLoan->due_at->addDays(2)]);
+
+        Fine::factory()->paid()->for($lateLoan)->create([
+            'amount' => $calculateLateFine->handle($lateLoan->due_at, $lateLoan->returned_at, $lateLoan->bookCopy->book),
         ]);
 
         $this->queueForFullyBorrowedBook();

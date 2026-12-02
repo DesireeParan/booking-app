@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Actions\BorrowBook;
+use App\Actions\ReturnBook;
 use App\Exceptions\BorrowingRefused;
+use App\Exceptions\ReturnRefused;
+use App\Http\Requests\ReturnLoanRequest;
 use App\Http\Requests\StoreLoanRequest;
 use App\Models\BookCopy;
+use App\Models\Loan;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
@@ -36,5 +40,26 @@ class LoanController extends Controller
         }
 
         return back()->with('success', __('Loan recorded.'));
+    }
+
+    /**
+     * Take a copy back at the return desk.
+     *
+     * As with store(), the rules live in the action. A refusal comes back as
+     * a validation error on the loan id, so the form shows the reason.
+     *
+     * @throws ValidationException
+     */
+    public function returnBook(ReturnLoanRequest $request, Loan $loan, ReturnBook $returnBook): RedirectResponse
+    {
+        try {
+            $returnBook->handle($loan, $request->user());
+        } catch (ReturnRefused $refusal) {
+            throw ValidationException::withMessages([
+                'loan_id' => $refusal->getMessage(),
+            ]);
+        }
+
+        return back()->with('success', __('Return recorded.'));
     }
 }

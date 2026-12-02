@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['title', 'isbn', 'description', 'published_year', 'cover_path', 'category_id'])]
+#[Fillable(['title', 'isbn', 'description', 'published_year', 'cover_path', 'replacement_cost', 'category_id'])]
 class Book extends Model
 {
     /** @use HasFactory<BookFactory> */
@@ -30,6 +30,7 @@ class Book extends Model
         return [
             'description' => 'array',
             'published_year' => 'integer',
+            'replacement_cost' => 'decimal:2',
         ];
     }
 

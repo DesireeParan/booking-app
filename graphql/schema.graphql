@@ -171,6 +171,12 @@ type Mutation {
         "The member borrowing it."
         memberId: ID! @rules(apply: ["integer", "exists:users,id"])
     ): Loan! @guard @canModel(ability: "checkOut", model: "App\\Models\\Loan")
+
+    "Take a borrowed copy back at the desk. Staff only. Frees the copy, charges a late fine if one is owed, and keeps the copy for the next member waiting. Refusals come back as errors carrying the reason."
+    returnBook(
+        "The loan being returned."
+        loanId: ID! @rules(apply: ["integer", "exists:loans,id"])
+    ): Loan! @guard @canModel(ability: "checkIn", model: "App\\Models\\Loan")
 }
 
 "A copy a member has borrowed, whether it is still out or already back."

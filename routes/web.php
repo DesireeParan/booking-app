@@ -25,5 +25,8 @@ Route::middleware(['auth'])->group(function (): void {
     Route::middleware(['role:librarian,admin'])->prefix('desk')->name('desk.')->group(function (): void {
         Route::inertia('/check-out', 'desk/CheckOut')->name('check-out');
         Route::post('/loans', [LoanController::class, 'store'])->name('loans.store');
+
+        Route::inertia('/return', 'desk/Return')->name('return');
+        Route::post('/loans/{loan}/return', [LoanController::class, 'returnBook'])->where('loan', '[0-9]{1,18}')->name('loans.return');
     });
 });
