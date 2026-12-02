@@ -39,3 +39,92 @@ type User {
     "When the account was last updated."
     updated_at: DateTime!
 }
+
+extend type Query {
+    "List books in the catalogue, optionally narrowed by title."
+    books(
+        "Filters by title. Case-insensitive, matches anywhere in the title."
+        search: String @where(key: "title", operator: "ilike")
+    ): [Book!]! @paginate(defaultCount: 12) @guard
+
+    "Find a single book by its primary key."
+    book(
+        "Search by primary key."
+        id: ID! @eq
+    ): Book @find @guard
+}
+
+"A title held by the library, of which there may be several physical copies."
+type Book {
+    "Unique primary key."
+    id: ID!
+
+    "The title as it appears on the cover."
+    title: String!
+
+    "International Standard Book Number, when one is known."
+    isbn: String
+
+    "Blurb for the book, in the current locale, falling back to English."
+    description: String @method(name: "translatedDescription")
+
+    "The year this edition was published."
+    published_year: Int
+
+    "Where the cover image is stored, relative to the public disk."
+    cover_path: String
+
+    "The shelf this book is catalogued under."
+    category: Category! @belongsTo
+
+    "Everyone credited with writing the book."
+    authors: [Author!]! @belongsToMany
+
+    "The physical copies the library owns."
+    copies: [BookCopy!]! @hasMany
+
+    "When the record was created."
+    created_at: DateTime!
+
+    "When the record was last updated."
+    updated_at: DateTime!
+}
+
+"Someone who wrote one or more of the library's books."
+type Author {
+    "Unique primary key."
+    id: ID!
+
+    "The author's full name."
+    name: String!
+
+    "Everything of theirs the library holds."
+    books: [Book!]! @belongsToMany
+}
+
+"A shelf heading that books are grouped under."
+type Category {
+    "Unique primary key."
+    id: ID!
+
+    "The category name, in the current locale, falling back to English."
+    name: String @method(name: "translatedName")
+
+    "The books filed under this category."
+    books: [Book!]! @hasMany
+}
+
+"One physical copy of a book, identified by its barcode."
+type BookCopy {
+    "Unique primary key."
+    id: ID!
+
+    "The barcode printed on the copy's label."
+    barcode: String!
+
+    "Whether the copy is on the shelf, out on loan, held, lost or damaged."
+    status: String!
+
+    "The title this copy belongs to."
+    book: Book! @belongsTo
+}

@@ -30,16 +30,26 @@ class ReservationFactory extends Factory
     }
 
     /**
-     * Indicate that the reserved book is ready for collection.
+     * Indicate that the member is still queueing for a copy.
+     */
+    public function waiting(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => ReservationStatus::Waiting,
+            'notified_at' => null,
+            'expires_at' => null,
+        ]);
+    }
+
+    /**
+     * Indicate that a copy is waiting at the desk for collection.
      */
     public function ready(): static
     {
-        $notifiedAt = fake()->dateTimeBetween('-3 days', 'now');
-
         return $this->state(fn (array $attributes) => [
             'status' => ReservationStatus::Ready,
-            'notified_at' => $notifiedAt,
-            'expires_at' => (clone $notifiedAt)->modify('+7 days'),
+            'notified_at' => now(),
+            'expires_at' => now()->addDays(3),
         ]);
     }
 }

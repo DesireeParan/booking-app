@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasTranslatedAttributes;
 use Database\Factories\BookFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,8 @@ class Book extends Model
     /** @use HasFactory<BookFactory> */
     use HasFactory;
 
+    use HasTranslatedAttributes;
+
     /**
      * Get the attributes that should be cast.
      *
@@ -27,6 +30,14 @@ class Book extends Model
             'description' => 'array',
             'published_year' => 'integer',
         ];
+    }
+
+    /**
+     * The blurb in the language this request is running in.
+     */
+    public function translatedDescription(): ?string
+    {
+        return $this->translated('description');
     }
 
     /**

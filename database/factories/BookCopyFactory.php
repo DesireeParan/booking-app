@@ -27,12 +27,42 @@ class BookCopyFactory extends Factory
     }
 
     /**
-     * Indicate that the copy is currently on loan.
+     * Indicate that the copy is on the shelf and can be borrowed.
+     */
+    public function available(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => CopyStatus::Available,
+        ]);
+    }
+
+    /**
+     * Indicate that the copy is currently out with a member.
      */
     public function onLoan(): static
     {
         return $this->state(fn (array $attributes) => [
             'status' => CopyStatus::OnLoan,
+        ]);
+    }
+
+    /**
+     * Indicate that the copy is held at the desk for a reservation.
+     */
+    public function onHold(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => CopyStatus::OnHold,
+        ]);
+    }
+
+    /**
+     * Indicate that the copy can no longer be found.
+     */
+    public function lost(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => CopyStatus::Lost,
         ]);
     }
 }

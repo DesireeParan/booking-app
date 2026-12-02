@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasTranslatedAttributes;
 use Database\Factories\CategoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +15,8 @@ class Category extends Model
     /** @use HasFactory<CategoryFactory> */
     use HasFactory;
 
+    use HasTranslatedAttributes;
+
     /**
      * Get the attributes that should be cast.
      *
@@ -24,6 +27,14 @@ class Category extends Model
         return [
             'name' => 'array',
         ];
+    }
+
+    /**
+     * The category name in the language this request is running in.
+     */
+    public function translatedName(): ?string
+    {
+        return $this->translated('name');
     }
 
     /**

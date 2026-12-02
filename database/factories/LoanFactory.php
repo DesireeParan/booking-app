@@ -19,25 +19,25 @@ class LoanFactory extends Factory
      */
     public function definition(): array
     {
-        $borrowedAt = fake()->dateTimeBetween('-60 days', '-1 day');
-
         return [
             'user_id' => User::factory(),
             'book_copy_id' => BookCopy::factory(),
-            'borrowed_at' => $borrowedAt,
-            'due_at' => (clone $borrowedAt)->modify('+14 days'),
+            'borrowed_at' => now()->subDays(3),
+            'due_at' => now()->addDays(11),
             'returned_at' => null,
-            'renewals' => fake()->numberBetween(0, 2),
+            'renewals' => 0,
         ];
     }
 
     /**
-     * Indicate that the loan has been returned.
+     * Indicate that the loan is out and not yet due.
      */
-    public function returned(): static
+    public function active(): static
     {
         return $this->state(fn (array $attributes) => [
-            'returned_at' => fake()->dateTimeBetween($attributes['borrowed_at'], 'now'),
+            'borrowed_at' => now()->subDays(3),
+            'due_at' => now()->addDays(11),
+            'returned_at' => null,
         ]);
     }
 
@@ -46,14 +46,22 @@ class LoanFactory extends Factory
      */
     public function overdue(): static
     {
-        return $this->state(function (array $attributes) {
-            $borrowedAt = fake()->dateTimeBetween('-90 days', '-30 days');
+        return $this->state(fn (array $attributes) => [
+            'borrowed_at' => now()->subDays(20),
+            'due_at' => now()->subDays(6),
+            'returned_at' => null,
+        ]);
+    }
 
-            return [
-                'borrowed_at' => $borrowedAt,
-                'due_at' => (clone $borrowedAt)->modify('+14 days'),
-                'returned_at' => null,
-            ];
-        });
+    /**
+     * Indicate that the loan has been returned.
+     */
+    public function returned(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'borrowed_at' => now()->subDays(30),
+            'due_at' => now()->subDays(16),
+            'returned_at' => now()->subDays(18),
+        ]);
     }
 }

@@ -26,12 +26,22 @@ class FineFactory extends Factory
     }
 
     /**
-     * Indicate that the fine has been paid.
+     * Indicate that the fine is still owed.
+     */
+    public function unpaid(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'paid_at' => null,
+        ]);
+    }
+
+    /**
+     * Indicate that the fine has been settled.
      */
     public function paid(): static
     {
         return $this->state(fn (array $attributes) => [
-            'paid_at' => fake()->dateTimeBetween('-30 days', 'now'),
+            'paid_at' => now()->subDays(5),
         ]);
     }
 }
