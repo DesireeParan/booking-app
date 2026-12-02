@@ -5,10 +5,21 @@ namespace App\Models;
 use App\Enums\ReservationStatus;
 use Database\Factories\ReservationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property int $book_id
+ * @property ReservationStatus $status
+ * @property Carbon|null $notified_at
+ * @property Carbon|null $expires_at
+ * @property int|null $queue_position
+ */
 #[Fillable(['user_id', 'book_id', 'status', 'notified_at', 'expires_at'])]
 class Reservation extends Model
 {
@@ -27,6 +38,30 @@ class Reservation extends Model
             'notified_at' => 'datetime',
             'expires_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Select each waiting reservation's place in the queue for its book.
+     *
+     * The position is one correlated subquery attached to the SELECT that
+     * fetches the page, so a page of ten reservations is still a single
+     * query rather than a count per row. A reservation that is not waiting
+     * has no place in a queue, so it comes back as null.
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeWithQueuePosition(Builder $query): void
+    {
+        $query
+            ->addSelect('reservations.*')
+            ->addSelect(['queue_position' => self::query()
+                ->from('reservations as ahead')
+                ->selectRaw('count(*) + 1')
+                ->whereColumn('ahead.book_id', 'reservations.book_id')
+                ->whereColumn('ahead.id', '<', 'reservations.id')
+                ->where('ahead.status', ReservationStatus::Waiting)
+                ->getQuery(),
+            ]);
     }
 
     /**

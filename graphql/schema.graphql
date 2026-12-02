@@ -128,3 +128,68 @@ type BookCopy {
     "The title this copy belongs to."
     book: Book! @belongsTo
 }
+
+extend type Query {
+    "The loans belonging to the member making the request."
+    myLoans: [Loan!]! @paginate(defaultCount: 10, builder: "App\\GraphQL\\Queries\\MyLoans") @guard
+
+    "The reservations belonging to the member making the request."
+    myReservations: [Reservation!]! @paginate(defaultCount: 10, builder: "App\\GraphQL\\Queries\\MyReservations") @guard
+}
+
+"A copy a member has borrowed, whether it is still out or already back."
+type Loan {
+    "Unique primary key."
+    id: ID!
+
+    "When the copy left the library."
+    borrowed_at: DateTime!
+
+    "When the copy is due back."
+    due_at: DateTime!
+
+    "When the copy came back, if it has."
+    returned_at: DateTime
+
+    "How many times the loan has been renewed so far."
+    renewals: Int!
+
+    "The physical copy that was borrowed."
+    bookCopy: BookCopy! @belongsTo
+
+    "The fine raised against this loan, when there is one."
+    fine: Fine @hasOne
+}
+
+"Money owed on a loan that came back late."
+type Fine {
+    "Unique primary key."
+    id: ID!
+
+    "How much is owed, in the library's currency."
+    amount: String!
+
+    "When the fine was settled, if it has been."
+    paid_at: DateTime
+}
+
+"A member's claim on a book, held in a queue until a copy frees up."
+type Reservation {
+    "Unique primary key."
+    id: ID!
+
+    "Whether the member is waiting, a copy is ready, or the hold has ended."
+    status: String!
+
+    "The member's place in the queue, counting from one. Null unless waiting."
+    queue_position: Int
+
+    "When the member was told a copy was ready."
+    notified_at: DateTime
+
+    "When an uncollected ready copy goes back on the shelf."
+    expires_at: DateTime
+
+    "The title being reserved."
+    book: Book! @belongsTo
+}
