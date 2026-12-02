@@ -48,4 +48,14 @@ class BookCopy extends Model
     {
         return $this->hasMany(Loan::class);
     }
+
+    /**
+     * The reservations that point at this copy as the one being kept for them.
+     *
+     * @return HasMany<Reservation, $this>
+     */
+    public function reservations(): HasMany
+    {
+        return $this->hasMany(Reservation::class, 'copy_id');
+    }
 }

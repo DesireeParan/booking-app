@@ -156,8 +156,7 @@ class CirculationSeeder extends Seeder
         $copy->update(['status' => CopyStatus::OnHold]);
 
         Reservation::factory()
-            ->ready()
-            ->for($copy->book)
+            ->holding($copy)
             ->for(User::where('role', Role::Member)->inRandomOrder()->firstOrFail())
             ->create();
     }

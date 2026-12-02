@@ -35,23 +35,47 @@ test('search returns only books whose title matches', function () {
             ->where('books.data.0.title', 'The Hobbit'));
 });
 
-test('search also matches the description in the reader own language', function () {
-    Book::factory()->create([
-        'title' => 'Unrelated Title',
-        'description' => ['en' => 'A story about dragons', 'fil' => 'Kuwento tungkol sa mga dragon'],
-    ]);
-    Book::factory()->create([
-        'title' => 'Another Book',
-        'description' => ['en' => 'A story about robots', 'fil' => 'Kuwento tungkol sa mga robot'],
-    ]);
+test('search ignores case, so hobbit finds The HOBBIT', function () {
+    // PostgreSQL's LIKE is case-sensitive. This only passes because the
+    // catalogue uses ILIKE there, so it fails if that is turned into LIKE.
+    Book::factory()->create(['title' => 'The HOBBIT']);
+    Book::factory()->create(['title' => 'Dune']);
 
-    $this->actingAs(User::factory()->filipino()->create())
-        ->get(route('books.index', ['search' => 'dragon']))
+    $this->actingAs(User::factory()->create())
+        ->get(route('books.index', ['search' => 'hobbit']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('books.data', 1)
-            ->where('books.data.0.title', 'Unrelated Title'));
+            ->where('books.data.0.title', 'The HOBBIT'));
 });
+
+test('search also matches the description in the reader own language', function (string $locale, string $word, string $expectedTitle) {
+    // Each word below exists in one language's text and nowhere in the other's,
+    // so a search can only find the book through the reader's own language.
+    // Hard-coding either language makes one of the rows fail.
+    Book::factory()->create([
+        'title' => 'Unrelated Title',
+        'description' => ['en' => 'A tale of dragons', 'fil' => 'Kuwento tungkol sa kalabaw'],
+    ]);
+    Book::factory()->create([
+        'title' => 'Another Book',
+        'description' => ['en' => 'A tale of robots', 'fil' => 'Kuwento tungkol sa makina'],
+    ]);
+
+    $reader = User::factory()->create(['locale' => $locale]);
+
+    $this->actingAs($reader)
+        ->get(route('books.index', ['search' => $word]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $expectedTitle === ''
+            ? $page->has('books.data', 0)
+            : $page->has('books.data', 1)->where('books.data.0.title', $expectedTitle));
+})->with([
+    'a Filipino reader finds a Filipino word' => ['fil', 'kalabaw', 'Unrelated Title'],
+    'an English reader does not find a Filipino word' => ['en', 'kalabaw', ''],
+    'an English reader finds an English word' => ['en', 'dragons', 'Unrelated Title'],
+    'a Filipino reader does not find an English word' => ['fil', 'dragons', ''],
+]);
 
 test('filtering by category returns only that category books', function () {
     $history = Category::factory()->create();

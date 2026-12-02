@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\HasTranslatedAttributes;
 use Database\Factories\BookFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,30 @@ class Book extends Model
             'description' => 'array',
             'published_year' => 'integer',
         ];
+    }
+
+    /**
+     * Narrow the query to books whose title, or whose description in the
+     * language this request is running in, contains the term.
+     *
+     * This is the one definition of catalogue search. The catalogue page and
+     * the GraphQL books query both call it, so they cannot drift apart.
+     * Postgres, which the application runs on, needs ILIKE for a match that
+     * ignores case. Other drivers, which have no ILIKE, get LIKE; SQLite's
+     * already ignores ASCII case.
+     *
+     * @param  Builder<Book>  $query
+     */
+    public function scopeSearch(Builder $query, string $term): void
+    {
+        $operator = $query->getModel()->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+        $pattern = '%'.$term.'%';
+
+        $query->where(function (Builder $matches) use ($operator, $pattern): void {
+            $matches
+                ->where('title', $operator, $pattern)
+                ->orWhere('description->'.app()->getLocale(), $operator, $pattern);
+        });
     }
 
     /**

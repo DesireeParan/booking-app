@@ -6,7 +6,7 @@ type Query {
     "Find a single user by an identifying attribute."
     user(
       "Search by primary key."
-      id: ID @eq @rules(apply: ["prohibits:email", "required_without:email"])
+      id: ID @eq @rules(apply: ["prohibits:email", "required_without:email", "integer"])
 
       "Search by email address."
       email: String @eq @rules(apply: ["prohibits:id", "required_without:id", "email"])
@@ -43,14 +43,14 @@ type User {
 extend type Query {
     "List books in the catalogue, optionally narrowed by title."
     books(
-        "Filters by title. Case-insensitive, matches anywhere in the title."
-        search: String @where(key: "title", operator: "ilike")
-    ): [Book!]! @paginate(defaultCount: 12) @guard
+        "Matches anywhere in the title, or in the description in the current locale, ignoring case. Applied by the Books builder."
+        search: String @rules(apply: ["max:100"])
+    ): [Book!]! @paginate(defaultCount: 12, builder: "App\\GraphQL\\Queries\\Books") @guard
 
     "Find a single book by its primary key."
     book(
         "Search by primary key."
-        id: ID! @eq
+        id: ID! @eq @rules(apply: ["integer"])
     ): Book @find @guard
 }
 
@@ -114,6 +114,30 @@ type Category {
     books: [Book!]! @hasMany
 }
 
+"""
+Where a physical copy currently is.
+
+The names are the case names of App\Enums\CopyStatus, because that is what a
+PHP enum serialises to. Adding a case there means adding it here too; a test
+compares the two.
+"""
+enum CopyStatus {
+    "On the shelf and free to borrow."
+    Available
+
+    "Out with a member."
+    OnLoan
+
+    "Kept at the desk for a member's reservation."
+    OnHold
+
+    "Can no longer be found."
+    Lost
+
+    "Too damaged to lend."
+    Damaged
+}
+
 "One physical copy of a book, identified by its barcode."
 type BookCopy {
     "Unique primary key."
@@ -123,7 +147,7 @@ type BookCopy {
     barcode: String!
 
     "Whether the copy is on the shelf, out on loan, held, lost or damaged."
-    status: String!
+    status: CopyStatus!
 
     "The title this copy belongs to."
     book: Book! @belongsTo
@@ -135,6 +159,18 @@ extend type Query {
 
     "The reservations belonging to the member making the request."
     myReservations: [Reservation!]! @paginate(defaultCount: 10, builder: "App\\GraphQL\\Queries\\MyReservations") @guard
+}
+
+"Indicates what fields are available at the top level of a mutation operation."
+type Mutation {
+    "Lend a copy to a member at the desk. Staff only. Refusals come back as errors carrying the reason in the member's language."
+    borrowBook(
+        "The copy being lent."
+        copyId: ID! @rules(apply: ["integer", "exists:book_copies,id"])
+
+        "The member borrowing it."
+        memberId: ID! @rules(apply: ["integer", "exists:users,id"])
+    ): Loan! @guard @canModel(ability: "checkOut", model: "App\\Models\\Loan")
 }
 
 "A copy a member has borrowed, whether it is still out or already back."
@@ -173,13 +209,35 @@ type Fine {
     paid_at: DateTime
 }
 
+"""
+How far a reservation has got.
+
+The names are the case names of App\Enums\ReservationStatus; see CopyStatus.
+"""
+enum ReservationStatus {
+    "Queueing for a copy."
+    Waiting
+
+    "A copy is being kept at the desk."
+    Ready
+
+    "The member collected the book."
+    Fulfilled
+
+    "The ready copy was not collected in time."
+    Expired
+
+    "The member gave up the reservation."
+    Cancelled
+}
+
 "A member's claim on a book, held in a queue until a copy frees up."
 type Reservation {
     "Unique primary key."
     id: ID!
 
     "Whether the member is waiting, a copy is ready, or the hold has ended."
-    status: String!
+    status: ReservationStatus!
 
     "The member's place in the queue, counting from one. Null unless waiting."
     queue_position: Int

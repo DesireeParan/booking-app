@@ -8,5 +8,12 @@
     "Available": "Available",
     "Search the catalogue": "Search the catalogue",
     "Log in": "Log in",
-    "Log out": "Log out"
+    "Log out": "Log out",
+    "Loan recorded.": "Loan recorded.",
+    "This copy is not available to borrow.": "This copy is not available to borrow.",
+    "This copy is being held for another member.": "This copy is being held for another member.",
+    "You already have :limit books on loan. Please return one before borrowing another.": "You already have :limit books on loan. Please return one before borrowing another.",
+    "You have an overdue book. Please return it before borrowing another.": "You have an overdue book. Please return it before borrowing another.",
+    "You have an unpaid fine. Please pay it before borrowing another book.": "You have an unpaid fine. Please pay it before borrowing another book.",
+    "Token revoked.": "Token revoked."
 }

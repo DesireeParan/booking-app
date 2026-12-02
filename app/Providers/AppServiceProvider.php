@@ -2,11 +2,14 @@
 
 namespace App\Providers;
 
+use App\Policies\PersonalAccessTokenPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +27,15 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->registerPolicies();
+    }
+
+    /**
+     * Policies that cannot be discovered by name because the model is not in App\Models.
+     */
+    protected function registerPolicies(): void
+    {
+        Gate::policy(PersonalAccessToken::class, PersonalAccessTokenPolicy::class);
     }
 
     /**

@@ -17,6 +17,9 @@ class SetLocale
      * one earlier in the session. Anything else falls back to the application
      * default, and an unknown value is ignored rather than trusted.
      *
+     * The GraphQL endpoint runs this too, but it has no session, so a guest
+     * there can only get the application default.
+     *
      * @param  Closure(Request): Response  $next
      */
     public function handle(Request $request, Closure $next): Response
@@ -32,7 +35,7 @@ class SetLocale
     private function resolveLocale(Request $request): string
     {
         $preferred = $request->user()?->preferredLocale()
-            ?? $request->session()->get('locale');
+            ?? ($request->hasSession() ? $request->session()->get('locale') : null);
 
         if (is_string($preferred) && Locale::tryFrom($preferred) instanceof Locale) {
             return $preferred;

@@ -15,12 +15,13 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $user_id
  * @property int $book_id
+ * @property int|null $copy_id
  * @property ReservationStatus $status
  * @property Carbon|null $notified_at
  * @property Carbon|null $expires_at
  * @property int|null $queue_position
  */
-#[Fillable(['user_id', 'book_id', 'status', 'notified_at', 'expires_at'])]
+#[Fillable(['user_id', 'book_id', 'copy_id', 'status', 'notified_at', 'expires_at'])]
 class Reservation extends Model
 {
     /** @use HasFactory<ReservationFactory> */
@@ -78,5 +79,15 @@ class Reservation extends Model
     public function book(): BelongsTo
     {
         return $this->belongsTo(Book::class);
+    }
+
+    /**
+     * The copy being kept at the desk for this reservation, once it is ready.
+     *
+     * @return BelongsTo<BookCopy, $this>
+     */
+    public function copy(): BelongsTo
+    {
+        return $this->belongsTo(BookCopy::class, 'copy_id');
     }
 }

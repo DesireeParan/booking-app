@@ -8,8 +8,7 @@ use App\Http\Resources\BookDetailResource;
 use App\Http\Resources\BookResource;
 use App\Models\Book;
 use App\Models\Category;
-use Illuminate\Contracts\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Builder;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -48,14 +47,7 @@ class BookController extends Controller
                     ->where('status', CopyStatus::Available),
             ])
             ->when($filters['search'], fn (Builder $query, string $search) => $query
-                ->where(function (Builder $matches) use ($search): void {
-                    $operator = $this->caseInsensitiveLike();
-                    $term = '%'.$search.'%';
-
-                    $matches
-                        ->where('title', $operator, $term)
-                        ->orWhere('description->'.app()->getLocale(), $operator, $term);
-                }))
+                ->search($search))
             ->when($filters['category'], fn (Builder $query, int $category) => $query
                 ->where('category_id', $category))
             ->when($filters['available'], fn (Builder $query) => $query
@@ -103,17 +95,5 @@ class BookController extends Controller
     private function sortColumn(?string $sort): array
     {
         return self::SORTS[$sort] ?? self::SORTS['title'];
-    }
-
-    /**
-     * The operator that matches text regardless of case on this connection.
-     *
-     * Postgres, which the application runs on, needs ILIKE. SQLite, which the
-     * test suite runs on, already ignores case for ASCII in LIKE and has no
-     * ILIKE at all.
-     */
-    private function caseInsensitiveLike(): string
-    {
-        return DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
     }
 }
