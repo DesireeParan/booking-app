@@ -25,6 +25,8 @@ const page = usePage<{ flash: { success: string | null } }>();
 
 const form = useForm({});
 const refusedLoanId = ref<number | null>(null);
+// CI PROBE: deliberate type error, a string assigned to a number field.
+const ciTypeProbe: number = props.loans.data[0].title;
 // The refusal comes back as a validation error named `loan`.
 const refusal = computed(
     () => (form.errors as Record<string, string | undefined>).loan,
