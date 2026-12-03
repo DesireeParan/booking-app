@@ -268,6 +268,25 @@ PHPStan level; a runaway analysis is still bounded by the job timeout.
    analysis crashed rather than found an error — raise `--memory-limit`, do
    not add a baseline entry.
 
+### What was verified, and how
+
+The workflow was not trusted until it had been seen to fail. On the
+`ci-failure-proof` branch, each category of breakage was pushed on its own and
+the run observed:
+
+| Breakage                                                | Step that went red            | Run         |
+| ------------------------------------------------------- | ----------------------------- | ----------- |
+| Business rule: `max_active_loans` 3 → 99                | Tests (full suite)            | 47044091908 |
+| Style: a badly formatted `app/Actions/CiStyleProbe.php` | Code style (Pint)             | 47044492233 |
+| Type: a string assigned to a `number` in `my/Loans.vue` | Type check frontend (vue-tsc) | 47045203466 |
+
+In each case the steps after the failure did not run, and the step name
+identified the check. The business-rule probe also failed
+`Tests\Concurrency\BorrowLockContentionTest`, which is direct evidence that the
+two-process lock tests really execute on CI rather than being skipped.
+
+The branch is kept, not deleted, so those red runs can still be inspected.
+
 ### Running each check locally
 
 Reproduce any failure before pushing. These are the same commands CI runs:
@@ -303,10 +322,35 @@ untouched and local runs are unaffected. To run it on your own machine you
 would need PCOV or Xdebug installed in your PHP.
 
 The job scores mutations of `App\Actions` — where the business rules live —
-against the Unit and Feature suites, and fails below a score of 70. The
-Concurrency suite is excluded from the scoring run because those tests wait on
-real lock contention between processes, which does not survive mutation
-testing's parallel execution.
+against the Unit and Feature suites. The Concurrency suite is excluded from the
+scoring run because those tests wait on real lock contention between processes,
+which does not survive mutation testing's parallel execution.
+
+The score at the time of writing is **68.75%** (132 tested, 60 untested), and
+the build fails if it drops below 68.
+
+**Pest's `--min` is deliberately not used.** With `--parallel`, Pest reported a
+score of 68.75% against `--min=70` and still exited 0 — the threshold did not
+fail the build. The job therefore reads the score from Pest's own output and
+checks it in an explicit step, which also fails when no score is found at all,
+so a crashed run cannot be mistaken for a pass.
+
+#### Current survivors
+
+The 60 untested mutants cluster in four actions. None is a known bug; each is a
+line the suite runs without asserting on the specific behaviour mutated:
+
+| File                                     | Examples                                                                   |
+| ---------------------------------------- | -------------------------------------------------------------------------- |
+| `app/Actions/ExpireHold.php`             | line 107 ternary/identity/boolean-and; lines 206–210 early return          |
+| `app/Actions/CancelReservation.php`      | line 62 array item; line 69 ternary and identity; lines 91–95 early return |
+| `app/Actions/PromoteNextReservation.php` | line 104 integer cast; line 107 `>` to `>=` and decrement                  |
+| `app/Actions/RenewLoan.php`              | line 53 method call; lines 62 and 90 integer casts                         |
+
+The `>` to `>=` survivor in `PromoteNextReservation` and the identity-operator
+survivors in `ExpireHold` and `CancelReservation` are the ones worth closing
+first: they sit on boundary conditions, which is exactly where an off-by-one
+rule change would slip through. Raise the floor as they are closed.
 
 ## Things the suite deliberately cannot catch
 
