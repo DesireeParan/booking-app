@@ -326,8 +326,8 @@ against the Unit and Feature suites. The Concurrency suite is excluded from the
 scoring run because those tests wait on real lock contention between processes,
 which does not survive mutation testing's parallel execution.
 
-The score at the time of writing is **68.75%** (132 tested, 60 untested), and
-the build fails if it drops below 68.
+The score at the time of writing is **73.44%**, and the build fails if it drops
+below 68. It was 68.75% before the survivors described below were closed.
 
 **Pest's `--min` is deliberately not used.** With `--parallel`, Pest reported a
 score of 68.75% against `--min=70` and still exited 0 — the threshold did not
@@ -335,22 +335,47 @@ fail the build. The job therefore reads the score from Pest's own output and
 checks it in an explicit step, which also fails when no score is found at all,
 so a crashed run cannot be mistaken for a pass.
 
-#### Current survivors
+#### Survivors that were real, and the tests that killed them
 
-The 60 untested mutants cluster in four actions. None is a known bug; each is a
-line the suite runs without asserting on the specific behaviour mutated:
+Each was confirmed by applying the mutant, watching the new test fail, and
+watching it pass again on unchanged code.
 
-| File                                     | Examples                                                                   |
-| ---------------------------------------- | -------------------------------------------------------------------------- |
-| `app/Actions/ExpireHold.php`             | line 107 ternary/identity/boolean-and; lines 206–210 early return          |
-| `app/Actions/CancelReservation.php`      | line 62 array item; line 69 ternary and identity; lines 91–95 early return |
-| `app/Actions/PromoteNextReservation.php` | line 104 integer cast; line 107 `>` to `>=` and decrement                  |
-| `app/Actions/RenewLoan.php`              | line 53 method call; lines 62 and 90 integer casts                         |
+- **`PromoteNextReservation`, `$claimed > 0`.** A promotion is believed only
+  when the claiming UPDATE actually changed a row. Mutating this to `>= 0` or
+  `> -1` makes every claim look successful, so a member taken by a competing
+  promotion is reported as promoted while the next member in line is skipped.
+  The Concurrency suite caught this; the Feature suite did not, and CI scores
+  against Unit and Feature. Killed by _a reservation claimed by somebody else
+  between the read and the update is skipped_, which stages the race in one
+  process with a `Reservation::retrieved` hook.
+- **`PromoteNextReservation`, `$alreadyTried = 0`.** The loop's starting mark
+  must sit below every real id. Mutated to `1` it skips reservation id 1. The
+  suite never sees id 1, because tables are not reset between tests, so the
+  mutant was invisible — but on a freshly migrated database it would shelve a
+  copy over the head of the only member queueing. Killed by _the member waiting
+  on the very first reservation row is promoted, not skipped_, which creates
+  that row with an explicit id.
+- **`ExpireHold` and `CancelReservation`, the pre-locked copy guard.** The copy
+  is locked from the caller's model before the reservation is re-read, so a
+  reservation promoted in between arrives with nothing pre-locked. That path
+  had no test at all, and `&&` to `||` crashes on null once it does. Killed by
+  the two _promoted between being loaded and being locked_ tests.
 
-The `>` to `>=` survivor in `PromoteNextReservation` and the identity-operator
-survivors in `ExpireHold` and `CancelReservation` are the ones worth closing
-first: they sit on boundary conditions, which is exactly where an off-by-one
-rule change would slip through. Raise the floor as they are closed.
+#### Survivors left as equivalent
+
+These cannot change behaviour, so no test can kill them without asserting on
+the implementation rather than on a library rule:
+
+| Survivor                                                           | Why it is equivalent                                                                                                                |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `RemoveIntegerCast` on `hold_days`, `renewal_days`, `max_renewals` | every one of these config values is already an `int`, so the cast is a defensive no-op                                              |
+| `$alreadyTried = 0` → `-1`                                         | ids are always positive, so `id > -1` and `id > 0` select the same rows                                                             |
+| `IdenticalToNotIdentical` on the pre-locked copy comparison        | both branches yield the row with that key — one reuses the locked instance, the other re-queries it                                 |
+| `RemoveMethodCall` on `setRelation('bookCopy', …)` in `RenewLoan`  | pre-seeding the relation only avoids a query; lazy loading fetches the same copy                                                    |
+| `lockHeldCopy`'s null guard and early returns                      | the pre-lock is a lock-_ordering_ step to reduce deadlocks, not a correctness one; inverting it survives even the Concurrency suite |
+
+The last of these is the one to revisit if deadlocks ever appear in production:
+it is unobservable in outcome, but it is not pointless.
 
 ## Things the suite deliberately cannot catch
 
