@@ -26,7 +26,7 @@ return [
     /*
     | The most books a member may have out at once.
     */
-    'max_active_loans' => 99,
+    'max_active_loans' => 3,
 
     /*
     | How many days a member has before a borrowed copy is due back.

@@ -148,6 +148,12 @@ jobs:
           ini-values: memory_limit=-1, pcov.enabled=1
           coverage: pcov
 
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
       - name: Cache Composer packages
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -158,10 +164,19 @@ jobs:
       - name: Install PHP dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      - name: Install Node dependencies
+        run: npm ci
+
       - name: Prepare application
         run: |
           cp .env.example .env
           php artisan key:generate
+
+      # The Feature suite renders Inertia pages, which read public/build's Vite
+      # manifest. Without this the scoring run fails on missing-manifest errors
+      # rather than on surviving mutants.
+      - name: Build frontend assets
+        run: npm run build
 
       # The Concurrency suite spawns processes and waits on real lock
       # contention, which does not survive mutation testing's parallel runs, so
