@@ -3,6 +3,23 @@
 The rules the library enforces. The code that enforces each one is named so a
 change here can be matched to a change there.
 
+> **Where to look.** This file holds the rules themselves, organised by rule.
+> For a **step-by-step walkthrough of one flow** — the order things happen in,
+> where each lock is taken, what each refusal is, and which tests cover it —
+> see [process/](process/): [borrow](process/borrow.md),
+> [return](process/return.md), [renew](process/renew.md),
+> [reserve](process/reserve.md), [cancel](process/cancel.md),
+> [expire-hold](process/expire-hold.md).
+>
+> For **why a rule is the way it is**, see [decisions/](decisions/). For how
+> the pieces fit together, [architecture.md](architecture.md). The map of all
+> the documentation is [README.md](README.md).
+>
+> The cross-cutting sections below — [what "overdue"
+> means](#what-overdue-means), the late fine, notifications and their language
+> — belong to no single flow and are the reason to read this file rather than a
+> process one.
+
 ## What "overdue" means
 
 One definition, used by every rule below and by everything the member sees.
@@ -184,9 +201,12 @@ If any write fails, none of them is kept.
 The book's `waiting` reservations decide it.
 
 - **Somebody is waiting.** The oldest waiting reservation is promoted: its
-  status becomes `ready`, its `copy_id` is set to the returned copy,
-  `notified_at` is now and `expires_at` is 3 days from now. The copy's status
-  becomes `on_hold` instead of `available`. It is not offered to anyone else,
+  status becomes `ready`, its `copy_id` is set to the returned copy and
+  `expires_at` is 3 days from now. `notified_at` is deliberately **not**
+  written here — it is claimed later by the listener that actually tells the
+  member, which is what makes a redelivered job unable to email them twice;
+  see [Sent at most once per promotion](#sent-at-most-once-per-promotion). The
+  copy's status becomes `on_hold` instead of `available`. It is not offered to anyone else,
   and only that member can borrow it (see "Holds" above).
 - **Nobody is waiting.** The copy's status becomes `available` and goes
   straight back on the shelf.
@@ -386,6 +406,14 @@ checked** (see
 a reservation is refused by the first of these that applies. Nothing is written
 on a refusal.
 
+**The member's row is locked too**, after the copies and before any check. The
+copy locks stop a reservation racing a renewal; they do nothing about one
+member placing two reservations for two _different_ books at the same instant,
+each passing the limit check, because those two transactions lock different
+books' copies and never meet. Locking the member closes that gap, exactly as
+`BorrowBook` does for its own limit. The order — copies, then member — is the
+same order `BorrowBook` takes, so the two cannot deadlock.
+
 1. The member already has a live reservation for this book
    (`AlreadyReservedThisBook`). One member, one place in a queue.
 2. The member already has a copy of this book out on loan
@@ -443,9 +471,10 @@ member from a queue and touches no copy. Cancelling a `ready` one gives back a
 copy that is being kept at the desk, and that copy must go somewhere:
 
 - **Somebody else is waiting.** The next member in line is promoted exactly as
-  a return promotes: `ready`, `copy_id` set to that copy, `notified_at` now,
-  `expires_at` 3 days out. The copy **stays `on_hold`** — it moves from one
-  member's hold to the next, and never touches the shelf in between.
+  a return promotes: `ready`, `copy_id` set to that copy, `expires_at` 3 days
+  out (and `notified_at` left for the listener that tells them). The copy
+  **stays `on_hold`** — it moves from one member's hold to the next, and never
+  touches the shelf in between.
 - **Nobody is waiting.** The copy becomes `available` and goes back on the
   shelf.
 
@@ -487,8 +516,9 @@ timestamp as a day means the member always gets at least the full
 exactly the same code (`App\Actions\PromoteNextReservation`):
 
 - **Somebody else is waiting.** The next member in line is promoted: `ready`,
-  `copy_id` set to that copy, `notified_at` now, `expires_at` 3 days out. The
-  copy **stays `on_hold`** and never touches the shelf in between.
+  `copy_id` set to that copy, `expires_at` 3 days out (and `notified_at` left
+  for the listener that tells them). The copy **stays `on_hold`** and never
+  touches the shelf in between.
 - **Nobody is waiting.** The copy becomes `available` and goes back on the
   shelf.
 
@@ -994,63 +1024,24 @@ a future in-app page renders it would defeat the point of having sent it.
 
 ## Known gaps
 
-- **`can_renew` costs up to 2 queries per loan on `/my/loans`.** Every loan in
-  the list asks `RenewLoan::refusalFor()`, which may query for a competing
-  reservation and for an unpaid fine. A full page of 10 loans can therefore add
-  up to 20 queries beyond the ones that load the page. It is correct but it
-  does not scale with page size. Phase 7 (performance): work the two checks out
-  for the whole page at once, or carry them on the query that loads the loans.
-- **No staff renewal over GraphQL, no desk page for it.** Staff renew through
-  `POST /desk/loans/{loan}/renew`; there is no desk screen for it yet.
-- **There is no in-app notifications page.** Every notification is written to
-  the `notifications` table as well as emailed, so the data is there, but
-  nothing renders it: a member who misses the email has only
-  `/my/reservations`. See [Notifications](#notifications).
-- **No "reserve" rule about who is at the front.** `ReserveBook` refuses when a
-  copy is `available`, telling the member to borrow it instead. Nothing stops a
-  different member walking in and borrowing that copy first, which is correct
-  (a shelf copy is first come, first served) but means a member who was told
-  "borrow it instead" may find it gone. Whether that deserves a "queue anyway"
-  option is a product decision; see the note in the step report.
-- **No admin UI for a book's replacement cost.** The `/admin/books` routes and
-  pages were never built, so there is nowhere in the application to set
-  `books.replacement_cost`. Until they exist the per-book fine cap can only be
-  set by a seeder or in tinker, and every other book is capped at the
-  `default_replacement_cost` fallback (500).
-- **A claim can be lost to a process killed outright.** Every message that
-  must not be sent twice marks its row as notified _before_ handing the
-  notification to the queue. A send that fails normally now hands that claim
-  back (`Concerns\ReleasesItsClaim`), but a `SIGKILL`, an OOM kill or an
-  evicted container between the claiming `UPDATE` and the job insert runs
-  neither the send nor the release: the row says sent, no job exists, that
-  member is never told. **Nothing currently detects this.** The two real fixes
-  are a reconciliation pass over stale claims with no matching notification,
-  or enqueueing inside the claiming transaction (possible only while the queue
-  lives in the same database, as it does today). Both are deferred, not
-  rejected; see
-  [What it still does not protect against](#what-it-still-does-not-protect-against).
-- **A due-soon reminder that fails for good is never retried.** Unlike the
-  other two messages this claim is deliberately not released, because nothing
-  runs down against the member and the next daily run would no longer match
-  the loan anyway. A member whose reminder lands in `failed_jobs` simply does
-  not get one unless an operator retries it by hand. The reasoning is under
-  [Once per loan, ever](#once-per-loan-ever); whether it is worth widening the
-  window to make a retry possible is a product decision.
-- **Nothing reminds a member a second time before a due date.** One reminder
-  per loan, and a renewal does not re-arm it, so a member who renews on the
-  strength of the reminder and then forgets again hears nothing until the book
-  is overdue. Whether a renewed loan deserves its own reminder is a product
-  decision rather than an oversight; the current rule is recorded under
-  [Due-soon reminders](#due-soon-reminders).
-- **Overdue notices never stop.** A loan that is never returned is notified
-  every three days indefinitely, even once the fine has hit the
-  replacement-cost cap and stopped growing — at which point the notice repeats
-  the same number forever. A real library escalates at some point (a final
-  notice, then a bill for the replacement, then the account is suspended);
-  this one does not, because none of that machinery exists yet.
-- **The fine in an overdue notice is calculated per notification.** Each one
-  calls `CalculateLateFine`, which is correct and cheap for one loan, but a
-  batch of a thousand overdue loans is a thousand of those calls plus the
-  eager-loaded book behind each. It is not a problem at this library's size
-  and would be one at ten times it; the same Phase 7 note that covers
-  `can_renew` applies.
+Every open gap in the system — including the ones that used to be listed here —
+is now consolidated in one place, each with what it is, what could go wrong and
+when it should be addressed:
+
+**→ [known-gaps.md](known-gaps.md)**
+
+The ones that belong to the rules on this page:
+
+- [The claim-then-die window](known-gaps.md#the-claim-then-die-window) — a
+  worker killed outright strands a notification claim, and nothing detects it.
+- [`can_renew` costs up to 2 queries per loan](known-gaps.md#can_renew-costs-up-to-2-queries-per-loan).
+- [No admin UI for `replacement_cost`](known-gaps.md#no-admin-ui-for-replacement_cost),
+  so the per-book fine cap is mostly theoretical in practice.
+- [Reserving is refused when a copy is available](known-gaps.md#reserving-is-refused-when-a-copy-is-available)
+  — arguable, and recorded as [decision 014](decisions/014-reserving-refused-when-a-copy-is-available.md).
+- [A failed due-soon reminder is never retried](known-gaps.md#a-failed-due-soon-reminder-is-never-retried).
+- [Nothing reminds a member a second time before a due date](known-gaps.md#nothing-reminds-a-member-a-second-time-before-a-due-date).
+- [Overdue notices never stop and never escalate](known-gaps.md#overdue-notices-never-stop-and-never-escalate).
+- [The fine is recalculated per overdue notification](known-gaps.md#the-fine-is-recalculated-per-overdue-notification).
+- [No in-app notifications page](known-gaps.md#no-in-app-notifications-page)
+  and [no desk screen for staff renewal](known-gaps.md#no-desk-screen-for-staff-renewal).

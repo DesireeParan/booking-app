@@ -3,8 +3,15 @@
 A Laravel 13 application (Inertia + Vue, Fortify, Lighthouse GraphQL) for a
 library: catalogue, borrowing, reservations and fines. It runs on PostgreSQL.
 
-Further reading in [docs/](docs/): [business rules](docs/business-rules.md) and
-[testing](docs/testing.md).
+**Documentation starts at [docs/README.md](docs/README.md)**, which maps every
+file to the question it answers. The short version:
+
+- [docs/architecture.md](docs/architecture.md) — how the system fits together.
+- [docs/process/](docs/process/) — one file per circulation flow, step by step.
+- [docs/business-rules.md](docs/business-rules.md) — the rules and the numbers.
+- [docs/decisions/](docs/decisions/) — why it was built this way.
+- [docs/testing.md](docs/testing.md) — running the tests and what they prove.
+- [docs/known-gaps.md](docs/known-gaps.md) — what is still open.
 
 ## Running the tests
 

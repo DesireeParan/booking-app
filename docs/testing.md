@@ -8,6 +8,15 @@ SQLite says nothing about them.
 The test database is separate from the application's database and is thrown
 away and rebuilt freely. It is never the Supabase database.
 
+Why PostgreSQL rather than SQLite, and what the reversal cost, is
+[decision 004](decisions/004-tests-on-real-postgres.md). For the rest of the
+documentation, start at [README.md](README.md).
+
+**If you are about to write a test, read
+[Things this project learned the hard way](#things-this-project-learned-the-hard-way)
+first.** Five of the six lessons there are about tests that passed while
+proving nothing.
+
 ## Start the test database
 
 You need Docker. Start the container once:
@@ -115,6 +124,31 @@ fails.
   sessions and locks behave; the test talks to Postgres directly.
 - Anything about the lock if the code is run on SQLite, where the locks do
   nothing at all.
+
+### What the return lock tests prove, and what they do not
+
+`tests/Concurrency/ReturnLockContentionTest.php` uses the same two-connection
+method, with `return-worker.php` as the second connection.
+
+**It proves:** two simultaneous returns of the same loan make the second wait
+on the copy lock, and it is then refused, with **only one fine** existing
+afterwards — so the unique index on `fines.loan_id` is a second line of defence
+rather than the only one. It also proves that **two copies of one book returned
+at the same moment promote two different members**, not the same member twice:
+the conditional claim in `PromoteNextReservation` means the losing return moves
+on to the next member in line.
+
+That second test is the one that matters most. Promotion is the only place in
+the application where a stranger is given something, and getting it wrong
+either strands a copy or hands one member two copies while the next waits.
+
+**It does not prove:**
+
+- Anything about a return racing a cancellation or an expiry. All three free a
+  copy through the same action and take the same lock, but only
+  return-versus-return and return-versus-reserve are actually raced.
+- That no other interleaving is wrong, for the same reasons as everywhere else
+  on this page.
 
 ### What the renewal lock tests prove, and what they do not
 
@@ -376,6 +410,190 @@ the implementation rather than on a library rule:
 
 The last of these is the one to revisit if deadlocks ever appear in production:
 it is unobservable in outcome, but it is not pointless.
+
+#### Mutation by hand, outside `App\Actions`
+
+The CI job scores `--class='App\Actions'`, so **configuration and wiring are
+never mutated by it** — `routes/console.php`, `AppServiceProvider` and the
+like. A test over those files can be as hollow as any other and the score will
+not say so.
+
+Where such a test is added, the mutants are applied by hand and recorded here.
+The method is the one in
+[Checking by hand](#checking-by-hand): apply the mutant, watch the new test go
+red, restore, watch it go green.
+
+**`routes/console.php`** — [`ScheduleRegistrationTest`](../tests/Feature/ScheduleRegistrationTest.php),
+10 mutants, all killed:
+
+| Mutant                                                     | Killed by                       |
+| ---------------------------------------------------------- | ------------------------------- |
+| `timezone(config('library.timezone'))` → `timezone('UTC')` | 4 tests                         |
+| the `timezone()` call dropped entirely                     | 4 tests                         |
+| `dailyAt('00:30')` → `dailyAt('08:00')`                    | 3 tests                         |
+| `dailyAt('09:00')` → `dailyAt('17:00')`                    | 3 tests                         |
+| overdue notices moved onto the reminders' time             | 3 tests                         |
+| `withoutOverlapping(30)` dropped                           | 1 test                          |
+| `withoutOverlapping(30)` → `withoutOverlapping()`          | 1 test                          |
+| the whole `expire-holds` entry deleted                     | 5 tests                         |
+| `config('library.timezone')` → `config('app.timezone')`    | 4 tests                         |
+| a stray fourth registration added                          | 5 tests                         |
+
+The first two are the ones that motivated the test. **An expression alone does
+not pin a time** — `30 0 * * *` is half past midnight in whatever zone the
+event carries — so the test asserts the resolved UTC instant as well as the
+expression and the timezone separately. That is the assertion no single
+mutation satisfies on its own.
+
+**`AppServiceProvider`'s row-locking guard** —
+[`RowLockingGuardTest`](../tests/Feature/RowLockingGuardTest.php), 4 mutants,
+all killed: the production `throw` downgraded to a warning, `sqlite` added to
+the allowed-driver list, the non-production warning dropped, and the guard made
+to throw in every environment rather than only production. See
+[decision 017](decisions/017-refuse-to-boot-without-row-locking.md).
+
+## Things this project learned the hard way
+
+Each of these is a lesson paid for with a real bug in this codebase. They are
+recorded with the example, because the lesson without the example is a slogan.
+
+### 1. A test that still passes when its rule is deleted proves nothing
+
+**Verify a test by breaking the thing it tests.** If the test does not go red,
+it was never testing that thing.
+
+**The example: the N+1 test that `whenLoaded` made vacuous.** A test asserted
+that loading a page issued a bounded number of queries, to catch N+1s. It
+passed. It would have passed with the eager loading removed entirely — because
+the resource used `whenLoaded()`, which silently omits a relation that was not
+loaded rather than lazily fetching it. With the eager load gone, the relation
+was simply absent from the response, so no extra queries were issued and the
+count assertion held. **The test was measuring a page that no longer contained
+the data.**
+
+The fix was to assert the data is present _and_ the query count is bounded. The
+habit is the general form: after writing a test, delete the rule and watch it
+fail. The mutation testing job
+([below](#mutation-testing)) automates exactly this, which is why it exists.
+
+### 2. Assert the scenario is real before asserting the outcome
+
+A test has two halves: _this situation holds_, and _therefore this result_.
+Almost all of the effort goes into the second half, and almost all of the
+silent failures are in the first.
+
+**Three examples from this codebase:**
+
+- **The timezone helper that dropped the offset.** A fine test constructed "7am
+  Tuesday in Manila" through a helper that lost the timezone, so the moment it
+  actually built was a different one. The assertion about the fine passed
+  against a rule that was wrong, because the scenario was never the scenario.
+  Tests now assert the constructed moment is what was intended before
+  asserting what it costs.
+- **`dragons` / `dragon`.** A catalogue search test searched for one term and
+  seeded another — close enough to read as identical. The search returned
+  nothing, the test asserted "no unexpected results", and it passed.
+  A test that asserts an absence must first prove the thing could have been
+  present.
+- **The fine cap that made a wrong formula right.** The per-book replacement
+  cost was first implemented as `min(bookPrice, configDefault)` — treating the
+  config value as a ceiling over the book's own price, which is backwards
+  ([decision 010](decisions/010-fine-capped-at-the-books-replacement-cost.md)).
+  The test passed, because the fixture's book was priced _below_ the default,
+  so both the right and the wrong formula gave the same number. The test now
+  covers a book priced **above** and one **below** the default, which is the
+  only arrangement that can tell the two formulas apart.
+
+The habit: **ask what the test would do if the code were wrong in the most
+plausible way**, and make sure the fixture can tell the difference.
+
+### 3. A check that cannot fail is not a check
+
+A passing build is only evidence if failing was possible.
+
+**Two examples, both in CI:**
+
+- **PHPStan crashing on its memory limit.** PHPStan exits **255** when it
+  exhausts memory, with a PHP fatal error instead of a list of findings. That
+  is a non-zero exit, so the step does go red — but the failure reads as an
+  analysis failure, and the temptation is to add a baseline entry rather than
+  raise the limit. A crash is not a clean run, and it is not a finding either;
+  it is **no information at all**. The limit is now raised to 2G deliberately
+  (and not to unlimited, so a runaway analysis is still bounded by the job
+  timeout).
+- **Pest's `--min` exiting 0 below its own floor.** With `--parallel`, Pest
+  reported a mutation score of 68.75% against `--min=70` and **still exited
+  0**. The threshold did not fail the build. The job now reads the score from
+  Pest's output and checks it in an explicit step — one that **also fails when
+  no score is found at all**, so a crashed run cannot be mistaken for a pass.
+
+The habit, and it is the same one as lesson 1: **prove the check can go red.**
+The whole `ci-failure-proof` branch exists for this — each category of breakage
+was pushed on its own and the red run observed and recorded
+([above](#what-was-verified-and-how)). The branch is kept, not deleted, so
+those runs can still be inspected.
+
+### 4. The mutation score does not mean what it looks like
+
+**Mutations are scored against Unit and Feature only.** The Concurrency suite
+is excluded from the scoring run, because those tests wait on real lock
+contention between processes and that does not survive mutation testing's
+parallel execution.
+
+So a surviving mutant may be **a scoping artifact rather than a gap**: the
+behaviour is tested, just not by a suite that counts. `PromoteNextReservation`'s
+`$claimed > 0` was exactly this — the Concurrency suite caught it, the Feature
+suite did not, and it showed up as a survivor. The fix was to stage the race
+inside one process with a `Reservation::retrieved` hook so a Feature test could
+kill it too.
+
+Read a survivor as a question, not a verdict. The three categories are: a real
+gap, an equivalent mutant that cannot change behaviour, and this one.
+
+### 5. Ids start above 1, so first-row bugs are invisible by construction
+
+Tables are **not reset between tests** — `RefreshDatabase` rolls back inside a
+transaction and sequences keep climbing — so no test ever sees a row with
+id 1 unless it creates one explicitly.
+
+**The example: `$alreadyTried = 0` in `PromoteNextReservation`.** The loop's
+starting mark must sit below every real id. Mutated to `1`, it skips
+reservation **id 1**. The entire suite passed, because the suite never sees
+id 1. On a freshly migrated database — a brand-new library, the first member to
+ever reserve anything — it would shelve a copy over the head of the only member
+queueing.
+
+It is now killed by _the member waiting on the very first reservation row is
+promoted, not skipped_, which creates that row with an explicit id.
+
+The habit: **anything that compares against an id boundary needs a test that
+constructs the boundary**, because the environment will never hand it to you.
+
+### 6. What the concurrency tests prove, and what they do not
+
+Stated plainly, because it is easy to over-read a green Concurrency suite:
+
+**They prove:** the `lockForUpdate()` calls are really taken; a second
+transaction really blocks on them (observed in `pg_stat_activity`, not
+inferred from timing); and the waiter then decides on what the first
+transaction committed. Delete a lock and a specific named test fails.
+
+**They do not prove:**
+
+- **That no other interleaving is wrong.** Each test checks **one
+  deterministic order of events**.
+- **Anything about deadlocks.** Lock ordering is argued in docblocks, never
+  exercised.
+- **Anything under load.** These are not load tests. Two processes, once.
+- **Anything about the connection pooler.** They talk to PostgreSQL directly;
+  Supabase's pooler is never in the path
+  ([decision 003](decisions/003-postgresql-on-supabase-session-pooler.md)).
+- **Anything on SQLite**, where the locks do nothing at all.
+
+The control test in `RenewLockContentionTest` is the honest expression of this:
+it writes a reservation by hand _without_ the copy lock and shows both
+operations then succeed. It exists so the dependency is visible — it is what
+the real test would look like if the lock were ever removed from `ReserveBook`.
 
 ## Things the suite deliberately cannot catch
 
