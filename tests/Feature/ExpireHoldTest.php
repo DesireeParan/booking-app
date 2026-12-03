@@ -516,3 +516,38 @@ test('a member who loses a hold does not go back into the queue', function () {
         ->count())->toBe(0)
         ->and($hold->fresh()->status)->toBe(ReservationStatus::Expired);
 });
+
+test('a hold promoted between being loaded and being locked expires on the copy the re-read names', function () {
+    // The copy is pre-locked from the caller's model, before the reservation
+    // is re-read, so the two can disagree: a reservation loaded while still
+    // `waiting` names no copy and nothing is pre-locked, but by the time it
+    // is locked a return may have promoted it and started its hold.
+    //
+    // The copy to hand on is the one the re-read names. There is no pre-locked
+    // copy to reuse here, so this is the path that must fall back to querying
+    // for it; taking the pre-locked copy on trust would read a property of
+    // nothing at all.
+    $book = Book::factory()->create();
+    $copy = BookCopy::factory()->onHold()->for($book)->create();
+
+    // Loaded while waiting: no copy named.
+    $stale = Reservation::factory()->waiting()->create(['book_id' => $book->id]);
+
+    expect($stale->copy_id)->toBeNull();
+
+    // Promoted underneath, with a hold that has already run out.
+    Reservation::query()->whereKey($stale->getKey())->update([
+        'status' => ReservationStatus::Ready,
+        'copy_id' => $copy->getKey(),
+        'expires_at' => libraryMidday(1),
+    ]);
+
+    $promoted = app(ExpireHold::class)->handle($stale);
+
+    expect($stale->fresh()->status)->toBe(ReservationStatus::Expired)
+        ->and($stale->fresh()->copy_id)->toBeNull()
+        // Nobody else is queueing, so the copy goes back on the shelf. Had the
+        // action trusted the stale model it would have freed nothing.
+        ->and($promoted)->toBeNull()
+        ->and($copy->fresh()->status)->toBe(CopyStatus::Available);
+});

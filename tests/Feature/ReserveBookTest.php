@@ -569,6 +569,44 @@ test('the action re-reads the reservation: a stale model that still looks live i
         ->toThrow(ReservationAlreadyFinished::class);
 });
 
+test('a reservation promoted to ready between being loaded and being locked is cancelled, and its copy freed', function () {
+    // The copy is pre-locked from the caller's model, before the reservation
+    // is re-read, so the two can legitimately disagree: a reservation loaded
+    // while still `waiting` names no copy, and the pre-lock finds nothing,
+    // but by the time it is locked a return may have promoted it and given it
+    // one. The copy to free is therefore the one the re-read names, not the
+    // one the stale model did -- and there is no pre-locked copy to reuse.
+    //
+    // This is the case where cancelling has to fall back to re-querying the
+    // copy. Taking the pre-locked copy on trust here would mean reading a
+    // property of nothing at all.
+    $book = Book::factory()->create();
+    $copy = BookCopy::factory()->onHold()->for($book)->create();
+
+    $member = User::factory()->create();
+
+    // Loaded while waiting: no copy named, so nothing is pre-locked.
+    $stale = Reservation::factory()->waiting()->for($member)->create(['book_id' => $book->id]);
+
+    expect($stale->copy_id)->toBeNull();
+
+    // Promoted underneath, exactly as a concurrent return would.
+    Reservation::query()->whereKey($stale->getKey())->update([
+        'status' => ReservationStatus::Ready,
+        'copy_id' => $copy->getKey(),
+        'expires_at' => now()->addDays((int) config('library.hold_days')),
+    ]);
+
+    app(CancelReservation::class)->handle($stale, $member);
+
+    expect($stale->fresh()->status)->toBe(ReservationStatus::Cancelled)
+        ->and($stale->fresh()->copy_id)->toBeNull()
+        // With nobody else waiting, the copy the re-read named goes back on
+        // the shelf. If the cancellation had trusted the stale model it would
+        // have freed nothing and left the copy held for a cancelled hold.
+        ->and($copy->fresh()->status)->toBe(CopyStatus::Available);
+});
+
 test('cancelling frees the copy through the same code a return does', function () {
     // The promotion rule is written once (PromoteNextReservation). Replace it
     // and both the return path and the cancel path must change together; if

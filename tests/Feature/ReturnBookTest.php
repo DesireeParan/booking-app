@@ -474,3 +474,97 @@ test('every seeded fine equals what ReturnBook charges for the same dates', func
     'cap above one fine: 14 and 30' => [30, [14.0, 30.0]],
     'cap below both fines: 10 and 10' => [10, [10.0, 10.0]],
 ]);
+
+test('a reservation claimed by somebody else between the read and the update is skipped, not returned as promoted', function () {
+    // PromoteNextReservation reads the longest-waiting reservation, then
+    // claims it with an UPDATE that only matches while it is still `waiting`.
+    // The two are deliberately not one statement, so the gap between them is
+    // real: another promotion of the same book can take that member first.
+    //
+    // The claim is believed only when the UPDATE actually changed a row. This
+    // reproduces the race inside one process: the moment the next member has
+    // been read and is about to be claimed, "somebody else" promotes them for
+    // a different copy, so the UPDATE matches nothing and the loop must move
+    // on to the member genuinely next in line.
+    //
+    // Without the row-count check the action would report the stolen member
+    // as promoted for this copy while the database has them held by another,
+    // and the member actually next in line would be skipped entirely.
+    $this->freezeSecond();
+
+    $book = Book::factory()->create();
+    $loan = copyOutOnLoan(book: $book);
+    $copy = $loan->bookCopy;
+
+    $first = Reservation::factory()->waiting()->create(['book_id' => $book->id]);
+    $second = Reservation::factory()->waiting()->create(['book_id' => $book->id]);
+
+    // Another copy of the same book, standing in for the competing promotion.
+    $otherCopy = BookCopy::factory()->onHold()->for($book)->create();
+
+    $stolen = false;
+
+    // Hooked on the read of $first itself, which fires in the gap between the
+    // action reading it and claiming it. A model event rather than a query
+    // listener: it names the row it fires for, so the steal cannot land on
+    // some other reservations query, and it is torn down with the test.
+    Reservation::retrieved(function (Reservation $retrieved) use ($first, $otherCopy, &$stolen): void {
+        if ($stolen || ! $retrieved->is($first)) {
+            return;
+        }
+
+        $stolen = true;
+
+        // Claim $first for the other copy, exactly as a parallel promotion would.
+        Reservation::query()->whereKey($first->getKey())->update([
+            'status' => ReservationStatus::Ready,
+            'copy_id' => $otherCopy->getKey(),
+            'expires_at' => now()->addDays((int) config('library.hold_days')),
+        ]);
+    });
+
+    app(ReturnBook::class)->handle($loan, User::factory()->librarian()->create());
+
+    expect($stolen)->toBeTrue('the promotion read was never seen, so no race was simulated');
+
+    // $first keeps the copy it was stolen for; it was never handed this one.
+    expect($first->fresh()->copy_id)->toBe($otherCopy->getKey())
+        // $second is the one this copy goes to.
+        ->and($second->fresh()->status)->toBe(ReservationStatus::Ready)
+        ->and($second->fresh()->copy_id)->toBe($copy->getKey())
+        ->and($copy->fresh()->status)->toBe(CopyStatus::OnHold);
+});
+
+test('the member waiting on the very first reservation row is promoted, not skipped', function () {
+    // The promotion loop starts from "no reservation tried yet" and looks for
+    // ids above that mark. The mark therefore has to start below every real
+    // id, and reservation ids start at 1.
+    //
+    // Ordinarily the suite never sees id 1: the tables are not reset between
+    // tests, so the sequence has long since moved on and a starting mark of 1
+    // would be indistinguishable from a correct 0. On a freshly migrated
+    // database -- a new deployment's first return -- it is the difference
+    // between promoting the only member in the queue and silently shelving
+    // the copy over their head.
+    //
+    // The row is given id 1 explicitly so the boundary is tested wherever the
+    // sequence happens to be.
+    $this->freezeSecond();
+
+    $book = Book::factory()->create();
+    $loan = copyOutOnLoan(book: $book);
+    $copy = $loan->bookCopy;
+
+    $onlyInQueue = Reservation::factory()->waiting()->create([
+        'id' => 1,
+        'book_id' => $book->id,
+    ]);
+
+    expect($onlyInQueue->getKey())->toBe(1);
+
+    app(ReturnBook::class)->handle($loan, User::factory()->librarian()->create());
+
+    expect($onlyInQueue->fresh()->status)->toBe(ReservationStatus::Ready)
+        ->and($onlyInQueue->fresh()->copy_id)->toBe($copy->getKey())
+        ->and($copy->fresh()->status)->toBe(CopyStatus::OnHold);
+});
