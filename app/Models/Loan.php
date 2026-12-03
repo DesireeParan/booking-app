@@ -21,6 +21,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon $due_at
  * @property Carbon|null $returned_at
  * @property int $renewals
+ * @property Carbon|null $due_reminder_sent_at
+ * @property Carbon|null $overdue_notice_sent_at
  */
 #[Fillable(['user_id', 'book_copy_id', 'borrowed_at', 'due_at', 'returned_at', 'renewals'])]
 class Loan extends Model
@@ -40,6 +42,8 @@ class Loan extends Model
             'due_at' => 'datetime',
             'returned_at' => 'datetime',
             'renewals' => 'integer',
+            'due_reminder_sent_at' => 'datetime',
+            'overdue_notice_sent_at' => 'datetime',
         ];
     }
 
@@ -107,6 +111,46 @@ class Loan extends Model
         return Carbon::now(config('library.timezone'))
             ->startOfDay()
             ->setTimezone('UTC');
+    }
+
+    /**
+     * Limit the query to loans falling due exactly `library.reminder_days_before`
+     * library days from now: the loans a due-soon reminder is for.
+     *
+     * The window is **one whole library day**, not a moment. A loan is due
+     * "tomorrow" if its `due_at` falls anywhere inside tomorrow on the
+     * library's calendar, because that is the day the member will be told —
+     * a loan due at 9am tomorrow and one due at 11pm tomorrow are both due
+     * tomorrow, and a reminder that only caught one of them would be a
+     * reminder that quietly depended on the hour a book happened to be lent.
+     *
+     * The bounds are the same construction `scopeOverdue` uses: a library-clock
+     * midnight converted to UTC, because `due_at` is stored in UTC. Taking the
+     * day boundaries on the library clock is what keeps this consistent with
+     * how overdue and fines are counted, rather than with UTC's midnight,
+     * which falls at 8am in Manila and would put a third of each day's loans
+     * in the wrong bucket.
+     *
+     * Loans already returned are excluded, and so are loans already overdue:
+     * the lower bound of the window is at or after the start of today, and an
+     * overdue loan is due strictly before the start of today, so the two
+     * scopes can never match the same row. That is a property of the dates,
+     * not a filter — see the test "a loan already overdue gets no due-soon
+     * reminder".
+     *
+     * @param  Builder<Loan>  $query
+     */
+    public function scopeDueSoon(Builder $query): void
+    {
+        $daysAhead = (int) config('library.reminder_days_before');
+
+        $startOfTargetDay = Carbon::now(config('library.timezone'))
+            ->startOfDay()
+            ->addDays($daysAhead);
+
+        $query->whereNull('returned_at')
+            ->where('due_at', '>=', $startOfTargetDay->copy()->setTimezone('UTC'))
+            ->where('due_at', '<', $startOfTargetDay->copy()->addDay()->setTimezone('UTC'));
     }
 
     /**

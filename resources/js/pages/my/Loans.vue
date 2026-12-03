@@ -26,7 +26,9 @@ const page = usePage<{ flash: { success: string | null } }>();
 const form = useForm({});
 const refusedLoanId = ref<number | null>(null);
 // The refusal comes back as a validation error named `loan`.
-const refusal = computed(() => (form.errors as Record<string, string | undefined>).loan);
+const refusal = computed(
+    () => (form.errors as Record<string, string | undefined>).loan,
+);
 
 const renewLoan = (loanId: number) => {
     refusedLoanId.value = null;
@@ -61,9 +63,13 @@ const renewLoan = (loanId: number) => {
                     Renew
                 </button>
 
-                <small v-if="loan.returned_at === null && !loan.can_renew">{{ loan.renewal_refusal }}</small>
+                <small v-if="loan.returned_at === null && !loan.can_renew">{{
+                    loan.renewal_refusal
+                }}</small>
 
-                <div v-if="refusedLoanId === loan.id && refusal">{{ refusal }}</div>
+                <div v-if="refusedLoanId === loan.id && refusal">
+                    {{ refusal }}
+                </div>
             </li>
         </ul>
 

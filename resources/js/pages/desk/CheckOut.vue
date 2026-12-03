@@ -36,7 +36,9 @@ const submit = () => {
             <div>
                 <label for="member_id">Member id</label>
                 <input id="member_id" v-model="form.member_id" type="text" />
-                <div v-if="form.errors.member_id">{{ form.errors.member_id }}</div>
+                <div v-if="form.errors.member_id">
+                    {{ form.errors.member_id }}
+                </div>
             </div>
 
             <button type="submit" :disabled="form.processing">Check out</button>

@@ -26,6 +26,12 @@ class ReserveBook
      * that create() returns does not carry it, and the field would answer
      * null for a member who has just been given a real place in the queue.
      *
+     * The read back uses whereKey()->firstOrFail(), as the actions do, rather
+     * than findOrFail(): findOrFail() also accepts a list of keys, so with a
+     * `mixed` key like getKey() it is typed to return either one reservation
+     * or a collection of them. whereKey() takes the same key and can only
+     * answer with a single row, which is what this resolver must return.
+     *
      * @param  array{bookId: string}  $args
      */
     public function __invoke(
@@ -38,6 +44,9 @@ class ReserveBook
 
         $reservation = $this->reserveBook->handle(ActingUser::from($context), $book);
 
-        return Reservation::query()->withQueuePosition()->findOrFail($reservation->getKey());
+        return Reservation::query()
+            ->withQueuePosition()
+            ->whereKey($reservation->getKey())
+            ->firstOrFail();
     }
 }

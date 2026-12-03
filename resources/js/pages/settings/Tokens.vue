@@ -58,7 +58,9 @@ const revoke = (id: number) => {
                 <div v-if="form.errors.name">{{ form.errors.name }}</div>
             </div>
 
-            <button type="submit" :disabled="form.processing">Create token</button>
+            <button type="submit" :disabled="form.processing">
+                Create token
+            </button>
         </form>
 
         <table>
@@ -76,7 +78,9 @@ const revoke = (id: number) => {
                     <td>{{ token.last_used_at ?? 'Never' }}</td>
                     <td>{{ token.created_at }}</td>
                     <td>
-                        <button type="button" @click="revoke(token.id)">Revoke</button>
+                        <button type="button" @click="revoke(token.id)">
+                            Revoke
+                        </button>
                     </td>
                 </tr>
             </tbody>

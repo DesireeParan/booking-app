@@ -7,17 +7,24 @@ const props = defineProps<{
     book: { id: number };
 }>();
 
-const page = usePage();
+const page = usePage<{ flash: { success: string | null } }>();
 
 // A refusal from ReserveBook arrives as a validation error on `book`, the same
 // way a renewal refusal arrives on `loan`. Success arrives as a flash message.
 const reserveForm = useForm({});
 
-const refusal = computed(() => reserveForm.errors.book);
-const success = computed(() => page.props.flash?.success);
+// The form is submitted with no fields, so useForm infers an empty error
+// shape; the refusal is named by the server, not by the form. Read it the
+// same way my/Loans.vue reads its own.
+const refusal = computed(
+    () => (reserveForm.errors as Record<string, string | undefined>).book,
+);
+const success = computed(() => page.props.flash.success);
 
 function reserve() {
-    reserveForm.post(`/books/${props.book.id}/reserve`, { preserveScroll: true });
+    reserveForm.post(`/books/${props.book.id}/reserve`, {
+        preserveScroll: true,
+    });
 }
 </script>
 
@@ -30,7 +37,13 @@ function reserve() {
         <p v-if="success">{{ success }}</p>
         <p v-if="refusal">{{ refusal }}</p>
 
-        <button type="button" :disabled="reserveForm.processing" @click="reserve">Reserve</button>
+        <button
+            type="button"
+            :disabled="reserveForm.processing"
+            @click="reserve"
+        >
+            Reserve
+        </button>
 
         <pre>{{ JSON.stringify(props, null, 2) }}</pre>
     </div>

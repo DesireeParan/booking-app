@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\CopyStatus;
+use App\Events\BookReturned;
 use App\Exceptions\CopyCannotBeReturned;
 use App\Exceptions\CopyRecordInconsistent;
 use App\Exceptions\LoanAlreadyReturned;
@@ -71,6 +72,17 @@ class ReturnBook
             // frees a copy through the same action, so a returned copy and a
             // cancelled hold are treated identically.
             $this->promoteNextReservation->handle($copy, $returnedAt);
+
+            // Fired after the promotion, so a listener that reads the copy
+            // sees where it ended up. Held until the transaction commits
+            // (ShouldDispatchAfterCommit), as every domain event here is: a
+            // return that rolls back leaves the loan open, and nothing should
+            // have announced otherwise.
+            //
+            // The member promoted by the line above is told by
+            // ReservationReady, which PromoteNextReservation fires. This event
+            // is about the return itself.
+            BookReturned::dispatch($lockedLoan);
 
             return $lockedLoan;
         });

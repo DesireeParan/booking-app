@@ -8,17 +8,23 @@ const props = defineProps<{
     filters: unknown;
 }>();
 
-const page = usePage();
+const page = usePage<{ flash: { success: string | null } }>();
 
 // A refusal from CancelReservation arrives as a validation error on
 // `reservation`. Success arrives as a flash message.
 const cancelForm = useForm({});
 
-const refusal = computed(() => cancelForm.errors.reservation);
-const success = computed(() => page.props.flash?.success);
+// The form is submitted with no fields, so useForm infers an empty error
+// shape; the refusal is named by the server, not by the form. Read it the
+// same way my/Loans.vue reads its own.
+const refusal = computed(
+    () => (cancelForm.errors as Record<string, string | undefined>).reservation,
+);
+const success = computed(() => page.props.flash.success);
 
 // Only a live reservation has anything to cancel; the action refuses the rest.
-const cancellable = (status: string) => status === 'waiting' || status === 'ready';
+const cancellable = (status: string) =>
+    status === 'waiting' || status === 'ready';
 
 function cancel(id: number) {
     cancelForm.delete(`/my/reservations/${id}`, { preserveScroll: true });
@@ -35,7 +41,10 @@ function cancel(id: number) {
         <p v-if="refusal">{{ refusal }}</p>
 
         <ul>
-            <li v-for="reservation in props.reservations.data" :key="reservation.id">
+            <li
+                v-for="reservation in props.reservations.data"
+                :key="reservation.id"
+            >
                 #{{ reservation.id }} — {{ reservation.status }}
                 <button
                     v-if="cancellable(reservation.status)"

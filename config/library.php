@@ -80,4 +80,26 @@ return [
     */
     'renewal_days' => 7,
 
+    /*
+    | How many days before a loan falls due the member is reminded.
+    |
+    | One day. The reminder's only job is to be actionable, and a member told
+    | on Monday that a book is due Tuesday can still walk in on Tuesday. Told
+    | a week ahead they would file it and forget it; told on the day itself
+    | the reminder arrives at the same time as the deadline and saves nobody a
+    | fine. Counted on the library's own calendar, 'timezone' above — the same
+    | calendar an overdue loan and a late fine are counted on, so a member is
+    | never reminded on a different day from the one they are judged by.
+    */
+    'reminder_days_before' => 1,
+
+    /*
+    | How many days apart repeated overdue notices are sent.
+    |
+    | Three days: a member is told the day a loan goes overdue, then every
+    | third day it is still out. Why repeated rather than a single notice, and
+    | why three, is in docs/business-rules.md, "Overdue notices".
+    */
+    'overdue_notice_interval_days' => 3,
+
 ];

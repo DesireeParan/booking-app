@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Enums\CopyStatus;
 use App\Enums\ReservationStatus;
+use App\Events\BookBorrowed;
 use App\Exceptions\BorrowingRefused;
 use App\Exceptions\BorrowLimitReached;
 use App\Exceptions\CopyNotAvailable;
@@ -88,6 +89,14 @@ class BorrowBook
                         });
                 })
                 ->update(['status' => ReservationStatus::Fulfilled]);
+
+            // Dispatched inside the transaction but delivered after it:
+            // BookBorrowed implements ShouldDispatchAfterCommit, so the
+            // dispatcher holds it on the transaction manager and only runs the
+            // listeners once this commits. A borrow that rolls back — a
+            // deadlock, a later failure, the request dying — therefore never
+            // sends a receipt for a loan nobody has.
+            BookBorrowed::dispatch($loan);
 
             return $loan;
         });

@@ -22,13 +22,13 @@ docker run -d --name library-test-pg \
 
 That gives the defaults `phpunit.xml` expects:
 
-| Setting | Default | Environment variable |
-| --- | --- | --- |
-| Host | `127.0.0.1` | `DB_HOST` |
-| Port | `5433` | `DB_PORT` |
-| Database | `library_test` | `DB_DATABASE` |
-| User | `postgres` | `DB_USERNAME` |
-| Password | `postgres` | `DB_PASSWORD` |
+| Setting  | Default        | Environment variable |
+| -------- | -------------- | -------------------- |
+| Host     | `127.0.0.1`    | `DB_HOST`            |
+| Port     | `5433`         | `DB_PORT`            |
+| Database | `library_test` | `DB_DATABASE`        |
+| User     | `postgres`     | `DB_USERNAME`        |
+| Password | `postgres`     | `DB_PASSWORD`        |
 
 Then run the tests as usual:
 
@@ -71,10 +71,10 @@ stops with an error before any query runs. The concurrency worker process
 
 ## The suites
 
-| Suite | Directory | Database handling |
-| --- | --- | --- |
-| Unit | `tests/Unit` | none |
-| Feature | `tests/Feature` | `RefreshDatabase`: every test runs inside a transaction that is rolled back |
+| Suite       | Directory           | Database handling                                                                     |
+| ----------- | ------------------- | ------------------------------------------------------------------------------------- |
+| Unit        | `tests/Unit`        | none                                                                                  |
+| Feature     | `tests/Feature`     | `RefreshDatabase`: every test runs inside a transaction that is rolled back           |
 | Concurrency | `tests/Concurrency` | `DatabaseTruncation`: the test commits for real and the tables are emptied afterwards |
 
 Run one of them with `php artisan test --testsuite=Concurrency`.
@@ -137,7 +137,7 @@ result is consistent that way round too: exactly one of the pair succeeds,
 never both and never neither.
 
 The last test is still a **control**, and is deliberately not a test of
-`ReserveBook`: it writes a reservation by hand *without* the copy lock and shows
+`ReserveBook`: it writes a reservation by hand _without_ the copy lock and shows
 that the renewal then goes straight through, so both succeed. It exists to make
 the dependency visible — it is what the first test would look like if the lock
 were ever removed from `ReserveBook`.
@@ -157,10 +157,38 @@ member gets one reservation.
 
 **It does not prove:**
 
-- Anything about a hold expiring. Nothing expires holds yet (see "Known gaps"
-  in `docs/business-rules.md`), so there is no code to race against.
+- Anything about a hold expiring against a concurrent reservation.
+  `ExpireHold` exists now and takes the same copy lock, but no contention test
+  drives it against `ReserveBook`.
 - That no other interleaving is wrong, for the same reasons as the borrowing
   tests above: one deterministic order of events each, not a load test.
+
+### What the notification claim tests prove, and what they do not
+
+`tests/Concurrency/NotifyClaimContentionTest.php` uses the same two-connection
+method, with `notify-worker.php` as the second connection. It races two
+workers at the **same promotion** — the situation a redelivered queue job
+creates — and checks what each one sends.
+
+**It proves:** the conditional `UPDATE` in `NotifyMemberOfReadyHold`
+(`set notified_at = now() where id = ? and notified_at is null`) is arbitrated
+by PostgreSQL, not by luck. The second worker is observed blocked on that
+exact statement in `pg_stat_activity`, and once the first commits, the second
+finds the claim taken and sends nothing. Exactly one `notifications` row
+exists afterwards. The third test does the same against a claim that was
+released after a failed send, so the release and the race are shown to work
+together rather than only apart.
+
+**It does not prove:**
+
+- That a worker killed outright is handled. It is not: `failed()` is code in
+  the worker, so a `SIGKILL` between the claim and the queued job strands the
+  claim. That is a recorded gap, not a covered case.
+- Anything about the scheduled commands' claims
+  (`due_reminder_sent_at`, `overdue_notice_sent_at`). They use the same
+  one-statement pattern and the same argument applies, but only the hold
+  notification is actually raced here.
+- That no other interleaving is wrong, for the same reasons as above.
 
 ### Checking by hand
 
@@ -183,6 +211,102 @@ UPDATE book_copies SET status = 'on_loan' WHERE id = 1;
 COMMIT;
 -- session 2 now returns the row with status = on_loan
 ```
+
+## Continuous integration
+
+`.github/workflows/tests.yml` runs on every push to `main` and `develop`, on
+every pull request, and on a weekly schedule. A run against a pull request that
+is already superseded is cancelled, so the newest commit is the one that counts.
+
+### What CI runs
+
+The `checks` job runs each check as a separate step, so a red build names the
+check that broke rather than reporting one opaque failure for any of five
+causes. The steps run in this order, and the first failure stops the job:
+
+| Step                | Command                                        | Catches                                  |
+| ------------------- | ---------------------------------------------- | ---------------------------------------- |
+| Lint and format     | `npm run check`                                | formatting in JS, Vue, Markdown, GraphQL |
+| Type check frontend | `npm run types:check`                          | TypeScript and Vue template type errors  |
+| Code style          | `vendor/bin/pint --test --parallel`            | PHP style                                |
+| Static analysis     | `vendor/bin/phpstan analyse --memory-limit=2G` | PHP type errors, at level 7              |
+| Tests               | `php artisan test`                             | Unit, Feature **and** Concurrency        |
+
+The `mutation` job runs separately, on pull requests and on the weekly
+schedule only, because it is slow. See [Mutation testing](#mutation-testing).
+
+The job itself has a 20 minute timeout (45 for mutation). A step that hangs is
+killed and the build goes red; it is never reported as a pass.
+
+### The Concurrency suite in CI
+
+The Concurrency tests do run in CI. They start a second PHP process per test
+(`tests/Concurrency/*-worker.php`) which opens its own connection and races the
+test for a row lock. Both processes reach the Postgres service container on
+`127.0.0.1:5433`, the same host and port `phpunit.xml` uses locally, and each
+worker is handed the database settings explicitly by the test that starts it.
+Nothing about them depends on a developer machine, so they are not excluded and
+must not be: they are the only tests that prove the locking rules hold.
+
+### Why PHPStan gets a raised memory limit
+
+PHPStan exits **255** when it exhausts its memory limit, with a PHP fatal error
+rather than a list of findings. That is a non-zero exit, so the step fails and
+the build goes red — a crash is never reported as success. The limit is raised
+to 2G (and the process `memory_limit` set to `-1`) so that a normal run has
+room, rather than to hide a crash. It is deliberately not unlimited at the
+PHPStan level; a runaway analysis is still bounded by the job timeout.
+
+### How to read a failed build
+
+1. Open the run and find the **first** red step. Later steps did not run.
+2. The step name is the check. Reproduce that one check locally (below)
+   rather than the whole suite.
+3. For a test failure, the output names the test file and the assertion. Run
+   that file alone locally.
+4. For PHPStan, a `Fatal error: Allowed memory size ... exhausted` means the
+   analysis crashed rather than found an error — raise `--memory-limit`, do
+   not add a baseline entry.
+
+### Running each check locally
+
+Reproduce any failure before pushing. These are the same commands CI runs:
+
+```bash
+npm run check          # formatting; `npm run check:fix` fixes it
+npm run types:check    # vue-tsc
+vendor/bin/pint --test # PHP style; `vendor/bin/pint` fixes it
+vendor/bin/phpstan analyse --memory-limit=2G
+php artisan test       # the full suite, including Concurrency
+```
+
+Everything at once, as a single gate:
+
+```bash
+composer ci:check
+```
+
+The test database must be running first; see
+[Start the test database](#start-the-test-database). `composer ci:check` is a
+convenience for local use — CI runs the checks as separate steps so it can tell
+you which one failed.
+
+### Mutation testing
+
+Mutation testing changes the code in small ways and checks that some test
+notices. A surviving mutant is a line the suite executes but does not actually
+assert anything about.
+
+It needs a coverage driver, which is not installed locally. CI installs
+**PCOV** as a PHP extension in the `mutation` job, so `composer.json` is
+untouched and local runs are unaffected. To run it on your own machine you
+would need PCOV or Xdebug installed in your PHP.
+
+The job scores mutations of `App\Actions` — where the business rules live —
+against the Unit and Feature suites, and fails below a score of 70. The
+Concurrency suite is excluded from the scoring run because those tests wait on
+real lock contention between processes, which does not survive mutation
+testing's parallel execution.
 
 ## Things the suite deliberately cannot catch
 

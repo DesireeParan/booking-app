@@ -30,7 +30,14 @@ const submit = () => {
         <form @submit.prevent="submit">
             <div>
                 <label for="loan_id">Loan id</label>
-                <input id="loan_id" v-model="form.loan_id" type="text" inputmode="numeric" pattern="[0-9]+" required />
+                <input
+                    id="loan_id"
+                    v-model="form.loan_id"
+                    type="text"
+                    inputmode="numeric"
+                    pattern="[0-9]+"
+                    required
+                />
                 <div v-if="form.errors.loan_id">{{ form.errors.loan_id }}</div>
             </div>
 

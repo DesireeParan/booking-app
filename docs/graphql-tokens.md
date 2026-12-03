@@ -26,19 +26,31 @@ refused. You can only see and revoke your own tokens.
 2. Open the **Headers** panel at the bottom of the editor.
 3. Add:
 
-   ```json
-   {"Authorization": "Bearer 12|abc..."}
-   ```
+    ```json
+    { "Authorization": "Bearer 12|abc..." }
+    ```
 
-   (paste your own token after `Bearer `).
+    (paste your own token after `Bearer `).
+
 4. Run a query, for example:
 
-   ```graphql
-   { myLoans { data { due_at bookCopy { book { title } } } } }
-   ```
+    ```graphql
+    {
+        myLoans {
+            data {
+                due_at
+                bookCopy {
+                    book {
+                        title
+                    }
+                }
+            }
+        }
+    }
+    ```
 
-   Queries run as the member who owns the token, in that member's saved
-   language, and `myLoans` only ever returns that member's loans.
+    Queries run as the member who owns the token, in that member's saved
+    language, and `myLoans` only ever returns that member's loans.
 
 ## Treat a token like a password
 

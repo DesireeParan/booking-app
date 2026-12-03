@@ -1,21 +1,28 @@
 "A datetime string with format `Y-m-d H:i:s`, e.g. `2018-05-23 13:43:32`."
-scalar DateTime @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
+scalar DateTime
+    @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
 
 "Indicates what fields are available at the top level of a query operation."
 type Query {
     "Find a single user by an identifying attribute."
     user(
-      "Search by primary key."
-      id: ID @eq @rules(apply: ["prohibits:email", "required_without:email", "integer"])
+        "Search by primary key."
+        id: ID
+            @eq
+            @rules(
+                apply: ["prohibits:email", "required_without:email", "integer"]
+            )
 
-      "Search by email address."
-      email: String @eq @rules(apply: ["prohibits:id", "required_without:id", "email"])
+        "Search by email address."
+        email: String
+            @eq
+            @rules(apply: ["prohibits:id", "required_without:id", "email"])
     ): User @find
 
     "List multiple users."
     users(
-      "Filters by name. Accepts SQL LIKE wildcards `%` and `_`."
-      name: String @where(operator: "like")
+        "Filters by name. Accepts SQL LIKE wildcards `%` and `_`."
+        name: String @where(operator: "like")
     ): [User!]! @paginate(defaultCount: 10)
 }
 
@@ -45,13 +52,14 @@ extend type Query {
     books(
         "Matches anywhere in the title, or in the description in the current locale, ignoring case. Applied by the Books builder."
         search: String @rules(apply: ["max:100"])
-    ): [Book!]! @paginate(defaultCount: 12, builder: "App\\GraphQL\\Queries\\Books") @guard
+    ): [Book!]!
+        @paginate(defaultCount: 12, builder: "App\\GraphQL\\Queries\\Books")
+        @guard
 
     "Find a single book by its primary key."
-    book(
-        "Search by primary key."
-        id: ID! @eq @rules(apply: ["integer"])
-    ): Book @find @guard
+    book("Search by primary key." id: ID! @eq @rules(apply: ["integer"])): Book
+        @find
+        @guard
 }
 
 "A title held by the library, of which there may be several physical copies."
@@ -155,10 +163,17 @@ type BookCopy {
 
 extend type Query {
     "The loans belonging to the member making the request."
-    myLoans: [Loan!]! @paginate(defaultCount: 10, builder: "App\\GraphQL\\Queries\\MyLoans") @guard
+    myLoans: [Loan!]!
+        @paginate(defaultCount: 10, builder: "App\\GraphQL\\Queries\\MyLoans")
+        @guard
 
     "The reservations belonging to the member making the request."
-    myReservations: [Reservation!]! @paginate(defaultCount: 10, builder: "App\\GraphQL\\Queries\\MyReservations") @guard
+    myReservations: [Reservation!]!
+        @paginate(
+            defaultCount: 10
+            builder: "App\\GraphQL\\Queries\\MyReservations"
+        )
+        @guard
 }
 
 "Indicates what fields are available at the top level of a mutation operation."
@@ -182,7 +197,14 @@ type Mutation {
     renewLoan(
         "The loan being renewed."
         loanId: ID! @rules(apply: ["integer"])
-    ): Loan! @guard @canFind(ability: "renew", find: "loanId", model: "App\\Models\\Loan", action: EXCEPTION_NOT_AUTHORIZED)
+    ): Loan!
+        @guard
+        @canFind(
+            ability: "renew"
+            find: "loanId"
+            model: "App\\Models\\Loan"
+            action: EXCEPTION_NOT_AUTHORIZED
+        )
 
     "Join the queue for a book. The reservation is always placed for the signed-in member, so there is no member argument and nobody can queue on another member's behalf. Refusals come back as errors carrying the reason."
     reserveBook(
@@ -194,7 +216,14 @@ type Mutation {
     cancelReservation(
         "The reservation being cancelled."
         reservationId: ID! @rules(apply: ["integer"])
-    ): Reservation! @guard @canFind(ability: "cancel", find: "reservationId", model: "App\\Models\\Reservation", action: EXCEPTION_NOT_AUTHORIZED)
+    ): Reservation!
+        @guard
+        @canFind(
+            ability: "cancel"
+            find: "reservationId"
+            model: "App\\Models\\Reservation"
+            action: EXCEPTION_NOT_AUTHORIZED
+        )
 }
 
 "A copy a member has borrowed, whether it is still out or already back."

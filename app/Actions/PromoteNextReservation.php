@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Enums\CopyStatus;
 use App\Enums\ReservationStatus;
+use App\Events\ReservationReady;
 use App\Models\BookCopy;
 use App\Models\Reservation;
 use Carbon\CarbonInterface;
@@ -40,6 +41,20 @@ class PromoteNextReservation
 
         $copy->update(['status' => $promoted !== null ? CopyStatus::OnHold : CopyStatus::Available]);
 
+        // Fired here, from the one action every path to a promotion goes
+        // through, rather than from the three callers. A copy comes free from
+        // a return, a cancellation and an expiry; firing from each of them
+        // would be three chances to forget one, and the member left unnotified
+        // would be the member whose hold clock had just started.
+        //
+        // ReservationReady implements ShouldDispatchAfterCommit, so the
+        // dispatcher holds it until the caller's transaction commits. Every
+        // caller wraps this in one, and this action opens none of its own, so
+        // a promotion that is rolled back notifies nobody.
+        if ($promoted !== null) {
+            ReservationReady::dispatch($promoted);
+        }
+
         return $promoted;
     }
 
@@ -75,7 +90,17 @@ class PromoteNextReservation
                 ->update([
                     'status' => ReservationStatus::Ready,
                     'copy_id' => $copy->getKey(),
-                    'notified_at' => $at,
+                    // `notified_at` is deliberately NOT written here. It is
+                    // claimed by App\Listeners\NotifyMemberOfReadyHold, with a
+                    // conditional UPDATE, at the moment the member is actually
+                    // told — which is what makes a redelivered job unable to
+                    // email them twice. Writing it at promotion is what made
+                    // it a record of a promotion under the name of a message,
+                    // and left the send with nothing to be idempotent against.
+                    //
+                    // The hold clock is `expires_at` and is unaffected: it is
+                    // set here, at promotion, because that is when the copy
+                    // starts being held.
                     'expires_at' => $at->copy()->addDays((int) config('library.hold_days')),
                 ]);
 
