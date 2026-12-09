@@ -7,8 +7,14 @@ use App\Models\Category;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-test('a guest is sent to the login page', function () {
-    $this->get(route('books.index'))->assertRedirect(route('login'));
+test('a guest may browse the catalogue', function () {
+    // The catalogue is public. What a guest is shown, and what they are not,
+    // is asserted in full in PublicCatalogueTest.
+    Book::factory()->for(Category::factory())->create();
+
+    $this->get(route('books.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('guest/Catalogue'));
 });
 
 test('a member sees twelve books on the first page', function () {

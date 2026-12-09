@@ -4,7 +4,12 @@ scalar DateTime
 
 "Indicates what fields are available at the top level of a query operation."
 type Query {
-    "Find a single user by an identifying attribute."
+    """
+    Find a single user by an identifying attribute.
+
+    Gated: a User names a member and carries their email address, so this
+    must never answer an anonymous caller.
+    """
     user(
         "Search by primary key."
         id: ID
@@ -17,13 +22,13 @@ type Query {
         email: String
             @eq
             @rules(apply: ["prohibits:id", "required_without:id", "email"])
-    ): User @find
+    ): User @find @guard
 
-    "List multiple users."
+    "List multiple users. Gated, for the same reason as `user`."
     users(
         "Filters by name. Accepts SQL LIKE wildcards `%` and `_`."
         name: String @where(operator: "like")
-    ): [User!]! @paginate(defaultCount: 10)
+    ): [User!]! @paginate(defaultCount: 10) @guard
 }
 
 "Account of a person who uses this application."
@@ -48,18 +53,22 @@ type User {
 }
 
 extend type Query {
-    "List books in the catalogue, optionally narrowed by title."
+    """
+    List books in the catalogue, optionally narrowed by title.
+
+    Public, because the catalogue is public on the web too. What a caller
+    may read of each book is decided field by field on the Book type: the
+    descriptive fields are open, and `copies` is gated.
+    """
     books(
         "Matches anywhere in the title, or in the description in the current locale, ignoring case. Applied by the Books builder."
         search: String @rules(apply: ["max:100"])
     ): [Book!]!
         @paginate(defaultCount: 12, builder: "App\\GraphQL\\Queries\\Books")
-        @guard
 
-    "Find a single book by its primary key."
+    "Find a single book by its primary key. Public, on the same terms as `books`."
     book("Search by primary key." id: ID! @eq @rules(apply: ["integer"])): Book
         @find
-        @guard
 }
 
 "A title held by the library, of which there may be several physical copies."
@@ -88,8 +97,24 @@ type Book {
     "Everyone credited with writing the book."
     authors: [Author!]! @belongsToMany
 
-    "The physical copies the library owns."
-    copies: [BookCopy!]! @hasMany
+    """
+    The physical copies the library owns.
+
+    Gated, and it is the only route from the public book queries to a
+    BookCopy. Copies carry barcodes, which are staff information, so a
+    guest asking for this field is refused rather than given an empty list.
+    """
+    copies: [BookCopy!]! @hasMany @guard
+
+    "How many copies the library owns. Public: a count names nobody."
+    copies_count: Int! @count(relation: "copies")
+
+    """
+    How many copies are on the shelf right now. Public, and the way a guest
+    judges availability without seeing the copies themselves.
+    """
+    available_copies_count: Int!
+        @count(relation: "copies", scopes: ["available"])
 
     "When the record was created."
     created_at: DateTime!

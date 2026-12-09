@@ -8,7 +8,8 @@ use Illuminate\Validation\Rule;
 class IndexBookRequest extends FormRequest
 {
     /**
-     * Every signed-in user is allowed to browse the catalogue.
+     * Anyone may browse the catalogue, including a guest. What a guest is
+     * shown is narrowed by the Resource the controller picks, not here.
      */
     public function authorize(): bool
     {
@@ -37,7 +38,7 @@ class IndexBookRequest extends FormRequest
      */
     public static function sortOptions(): array
     {
-        return ['title', '-title', 'published_year', '-published_year'];
+        return ['title', '-title', 'published_year', '-published_year', 'available'];
     }
 
     /**

@@ -2,19 +2,27 @@
 
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\BookController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LoanController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MyLoanController;
 use App\Http\Controllers\MyReservationController;
 use App\Http\Controllers\ReservationController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'Welcome')->name('home');
+// Public. A guest may browse the catalogue and read a book's page; everything
+// that touches an account stays inside the auth group below. The controller
+// renders a public page with a public Resource when nobody is signed in.
+Route::get('/', [LandingController::class, 'index'])->name('home');
+Route::get('/books', [BookController::class, 'index'])->name('books.index');
+Route::get('/books/{book}', [BookController::class, 'show'])->where('book', '[0-9]{1,18}')->name('books.show');
+Route::inertia('/how-to-join', 'guest/HowToJoin')->name('how-to-join');
+Route::inertia('/visit-us', 'guest/VisitUs')->name('visit-us');
+Route::post('/locale', LocaleController::class)->name('locale.update');
 
 Route::middleware(['auth'])->group(function (): void {
     Route::inertia('/dashboard', 'Dashboard')->name('dashboard');
 
-    Route::get('/books', [BookController::class, 'index'])->name('books.index');
-    Route::get('/books/{book}', [BookController::class, 'show'])->where('book', '[0-9]{1,18}')->name('books.show');
     Route::post('/books/{book}/reserve', [ReservationController::class, 'store'])->where('book', '[0-9]{1,18}')->name('books.reserve');
 
     Route::get('/settings/tokens', [ApiTokenController::class, 'index'])->name('settings.tokens.index');

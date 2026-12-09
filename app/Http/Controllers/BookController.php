@@ -6,9 +6,12 @@ use App\Enums\CopyStatus;
 use App\Http\Requests\IndexBookRequest;
 use App\Http\Resources\BookDetailResource;
 use App\Http\Resources\BookResource;
+use App\Http\Resources\PublicBookDetailResource;
+use App\Http\Resources\PublicBookResource;
 use App\Models\Book;
 use App\Models\Category;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,6 +33,9 @@ class BookController extends Controller
         '-title' => ['title', 'desc'],
         'published_year' => ['published_year', 'asc'],
         '-published_year' => ['published_year', 'desc'],
+        // Fewest on the shelf first, which is what the design calls for. The
+        // column is the alias withCount() adds below, not a real column.
+        'available' => ['available_copies_count', 'asc'],
     ];
 
     /**
@@ -38,6 +44,7 @@ class BookController extends Controller
     public function index(IndexBookRequest $request): Response
     {
         $filters = $request->filters();
+        $isGuest = $request->user() === null;
 
         $books = Book::query()
             ->with(['category', 'authors'])
@@ -57,14 +64,18 @@ class BookController extends Controller
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
-        return Inertia::render('books/Index', [
-            'books' => BookResource::collection($books),
+        return Inertia::render($isGuest ? 'guest/Catalogue' : 'books/Index', [
+            'books' => $isGuest
+                ? PublicBookResource::collection($books)
+                : BookResource::collection($books),
             'filters' => $filters,
             'categories' => Category::query()
+                ->withCount('books')
                 ->get()
                 ->map(fn (Category $category): array => [
                     'id' => $category->id,
                     'name' => $category->translated('name'),
+                    'books_count' => $category->books_count,
                 ])
                 ->all(),
         ]);
@@ -73,18 +84,23 @@ class BookController extends Controller
     /**
      * Show a single book with its authors and physical copies.
      */
-    public function show(Book $book): Response
+    public function show(Request $request, Book $book): Response
     {
-        $book->load(['category', 'authors', 'copies'])
+        $isGuest = $request->user() === null;
+
+        // A guest never has the copy rows loaded, so the barcodes they carry
+        // are never read out of the database on a public request. The counts
+        // are enough to tell a guest how many copies are free.
+        $book->load($isGuest ? ['category', 'authors'] : ['category', 'authors', 'copies'])
             ->loadCount([
                 'copies',
                 'copies as available_copies_count' => fn (Builder $query) => $query
                     ->where('status', CopyStatus::Available),
             ]);
 
-        return Inertia::render('books/Show', [
-            'book' => new BookDetailResource($book),
-        ]);
+        return $isGuest
+            ? Inertia::render('guest/Show', ['book' => new PublicBookDetailResource($book)])
+            : Inertia::render('books/Show', ['book' => new BookDetailResource($book)]);
     }
 
     /**

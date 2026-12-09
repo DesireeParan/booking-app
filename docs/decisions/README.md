@@ -25,11 +25,11 @@ is one.
 
 ### Infrastructure
 
-| #                                                   | Decision                                              | Reversed?                                    |
-| --------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------- |
-| [003](003-postgresql-on-supabase-session-pooler.md) | PostgreSQL, Supabase as database only, session pooler | **yes** — direct connection → session pooler |
-| [004](004-tests-on-real-postgres.md)                | Tests on real PostgreSQL, not SQLite                  | **yes** — SQLite → PostgreSQL                |
-| [017](017-refuse-to-boot-without-row-locking.md)    | `.env.example` ships Postgres; production refuses a driver without row locking | — _(near-miss)_ |
+| #                                                   | Decision                                                                       | Reversed?                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------- |
+| [003](003-postgresql-on-supabase-session-pooler.md) | PostgreSQL, Supabase as database only, session pooler                          | **yes** — direct connection → session pooler |
+| [004](004-tests-on-real-postgres.md)                | Tests on real PostgreSQL, not SQLite                                           | **yes** — SQLite → PostgreSQL                |
+| [017](017-refuse-to-boot-without-row-locking.md)    | `.env.example` ships Postgres; production refuses a driver without row locking | — _(near-miss)_                              |
 
 ### Authentication and the two doors
 

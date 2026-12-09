@@ -65,11 +65,31 @@ test('Book.description and Category.name come back in the member own language', 
     'an English member' => ['en', 'A tale of dragons', 'History'],
 ]);
 
-test('a guest is refused by the guard, not crashed by the locale middleware', function () {
+test('a guest reaches the public books query, not crashed by the locale middleware', function () {
     // The GraphQL route has no session, so the locale middleware must not
-    // assume one exists. Guests have no saved locale to read.
-    Book::factory()->create();
+    // assume one exists. Guests have no saved locale to read, so they get
+    // the application default rather than an error.
+    Book::factory()->create([
+        'title' => 'Dune',
+        'description' => ['en' => 'A tale of dragons', 'fil' => 'Kuwento tungkol sa kalabaw'],
+    ]);
 
     $this->graphQL(LOCALE_BOOKS_QUERY)
-        ->assertGraphQLErrorMessage('Unauthenticated.');
+        ->assertGraphQLErrorFree()
+        ->assertJsonPath('data.books.data.0.description', 'A tale of dragons');
+});
+
+test('a guest is refused by the guard on a gated query, not crashed by the locale middleware', function () {
+    // The same middleware path, but on a query that does need a caller: the
+    // refusal must be the guard's, not a crash reading a session that the
+    // GraphQL route does not have.
+    $this->graphQL(/** @lang GraphQL */ '
+        {
+            myLoans {
+                data {
+                    id
+                }
+            }
+        }
+    ')->assertGraphQLErrorMessage('Unauthenticated.');
 });

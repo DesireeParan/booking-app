@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CopyStatus;
 use Database\Factories\BookCopyFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -31,6 +32,20 @@ class BookCopy extends Model
         return [
             'status' => CopyStatus::class,
         ];
+    }
+
+    /**
+     * Narrow the query to copies that are on the shelf and free to borrow.
+     *
+     * This is the one definition of "available". The catalogue, the book
+     * page and the GraphQL availability count all go through it, so they
+     * cannot drift apart.
+     *
+     * @param  Builder<BookCopy>  $query
+     */
+    public function scopeAvailable(Builder $query): void
+    {
+        $query->where('status', CopyStatus::Available);
     }
 
     /**

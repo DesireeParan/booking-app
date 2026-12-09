@@ -426,18 +426,18 @@ red, restore, watch it go green.
 **`routes/console.php`** — [`ScheduleRegistrationTest`](../tests/Feature/ScheduleRegistrationTest.php),
 10 mutants, all killed:
 
-| Mutant                                                     | Killed by                       |
-| ---------------------------------------------------------- | ------------------------------- |
-| `timezone(config('library.timezone'))` → `timezone('UTC')` | 4 tests                         |
-| the `timezone()` call dropped entirely                     | 4 tests                         |
-| `dailyAt('00:30')` → `dailyAt('08:00')`                    | 3 tests                         |
-| `dailyAt('09:00')` → `dailyAt('17:00')`                    | 3 tests                         |
-| overdue notices moved onto the reminders' time             | 3 tests                         |
-| `withoutOverlapping(30)` dropped                           | 1 test                          |
-| `withoutOverlapping(30)` → `withoutOverlapping()`          | 1 test                          |
-| the whole `expire-holds` entry deleted                     | 5 tests                         |
-| `config('library.timezone')` → `config('app.timezone')`    | 4 tests                         |
-| a stray fourth registration added                          | 5 tests                         |
+| Mutant                                                     | Killed by |
+| ---------------------------------------------------------- | --------- |
+| `timezone(config('library.timezone'))` → `timezone('UTC')` | 4 tests   |
+| the `timezone()` call dropped entirely                     | 4 tests   |
+| `dailyAt('00:30')` → `dailyAt('08:00')`                    | 3 tests   |
+| `dailyAt('09:00')` → `dailyAt('17:00')`                    | 3 tests   |
+| overdue notices moved onto the reminders' time             | 3 tests   |
+| `withoutOverlapping(30)` dropped                           | 1 test    |
+| `withoutOverlapping(30)` → `withoutOverlapping()`          | 1 test    |
+| the whole `expire-holds` entry deleted                     | 5 tests   |
+| `config('library.timezone')` → `config('app.timezone')`    | 4 tests   |
+| a stray fourth registration added                          | 5 tests   |
 
 The first two are the ones that motivated the test. **An expression alone does
 not pin a time** — `30 0 * * *` is half past midnight in whatever zone the

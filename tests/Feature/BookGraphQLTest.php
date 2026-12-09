@@ -7,8 +7,10 @@ use Nuwave\Lighthouse\Testing\MakesGraphQLRequests;
 
 uses(MakesGraphQLRequests::class);
 
-test('a visitor who is not signed in cannot list books', function () {
-    Book::factory()->create();
+test('a visitor who is not signed in can list books', function () {
+    // The catalogue query is public. Which fields a guest may read of each
+    // book, and which are refused, is asserted in PublicGraphQLTest.
+    Book::factory()->create(['title' => 'Florante at Laura']);
 
     $this->graphQL(/** @lang GraphQL */ '
         {
@@ -19,7 +21,7 @@ test('a visitor who is not signed in cannot list books', function () {
                 }
             }
         }
-    ')->assertGraphQLErrorMessage('Unauthenticated.');
+    ')->assertJsonPath('data.books.data.0.title', 'Florante at Laura');
 });
 
 test('a signed in member can list books with their authors', function () {

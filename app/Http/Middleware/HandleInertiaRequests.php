@@ -39,6 +39,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'locale' => app()->getLocale(),
+            'translations' => fn (): array => $this->translations(),
             'auth' => [
                 'user' => $request->user(),
             ],
@@ -46,5 +47,25 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn (): ?string => $request->session()->get('success'),
             ],
         ];
+    }
+
+    /**
+     * The interface lines for the language this request is running in.
+     *
+     * The components look every string up by its English sentence, so this is
+     * what keeps user-facing text out of the components themselves.
+     *
+     * Only the `ui` group is sent. The JSON files beside it hold the
+     * notification and email copy, which the server renders and the browser
+     * has no use for; keeping them back means a public page carries the
+     * interface text alone.
+     *
+     * @return array<string, string>
+     */
+    private function translations(): array
+    {
+        $lines = trans('ui');
+
+        return is_array($lines) ? $lines : [];
     }
 }

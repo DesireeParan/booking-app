@@ -34,6 +34,23 @@ const TOKEN_BOOKS_QUERY = /** @lang GraphQL */ '
 ';
 
 /**
+ * A query that is gated, used by the tests that check a request is refused.
+ *
+ * The books query is public, so it answers a caller with no credentials and
+ * cannot show that a bad token was rejected. This one needs a signed-in
+ * caller, so a refusal here is a refusal of the credentials.
+ */
+const TOKEN_GATED_QUERY = /** @lang GraphQL */ '
+    {
+        myLoans {
+            data {
+                id
+            }
+        }
+    }
+';
+
+/**
  * Within one test the app, and so the cached guards, outlive each request.
  * A real second request starts with none, so a test that sends two requests
  * with different credentials has to forget them in between.
@@ -90,7 +107,7 @@ test('myLoans with a member token returns that member loans and never another me
 test('a request with no token is refused, and the error names both guards', function () {
     Book::factory()->create();
 
-    $this->graphQL(TOKEN_BOOKS_QUERY)
+    $this->graphQL(TOKEN_GATED_QUERY)
         ->assertGraphQLErrorMessage('Unauthenticated.')
         ->assertJsonPath('errors.0.extensions.guards', ['sanctum', 'web']);
 });
@@ -99,7 +116,7 @@ test('a request with a token that does not exist is refused', function (string $
     Book::factory()->create();
 
     $this->withToken($header)
-        ->graphQL(TOKEN_BOOKS_QUERY)
+        ->graphQL(TOKEN_GATED_QUERY)
         ->assertGraphQLErrorMessage('Unauthenticated.');
 })->with([
     'unknown id and secret' => ['999999|'.'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0'],
@@ -113,7 +130,7 @@ test('a token with the wrong secret is refused even when its id is real', functi
     $forged = $token->accessToken->id.'|'.str_repeat('x', 40);
 
     $this->withToken($forged)
-        ->graphQL(TOKEN_BOOKS_QUERY)
+        ->graphQL(TOKEN_GATED_QUERY)
         ->assertGraphQLErrorMessage('Unauthenticated.');
 });
 
@@ -138,7 +155,7 @@ test('a token stops working once it is revoked from the settings page', function
     $this->app['auth']->guard('web')->logout();
 
     $this->withToken($plain)
-        ->graphQL(TOKEN_BOOKS_QUERY)
+        ->graphQL(TOKEN_GATED_QUERY)
         ->assertGraphQLErrorMessage('Unauthenticated.');
 });
 

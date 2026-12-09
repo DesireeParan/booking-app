@@ -91,7 +91,7 @@ expiry is caught.
 **What remains unverifiable here.** Three things, precisely:
 
 - **That the mutex actually prevents a second run.** The tests assert the
-  event is *configured* with `withoutOverlapping(30)`, not that the mutex
+  event is _configured_ with `withoutOverlapping(30)`, not that the mutex
   works. Proving that needs two concurrent scheduler processes contending for
   a cache lock, which is a concurrency test against a cache driver, not a
   schedule test. Laravel's own suite covers the mechanism; what is unproven is
@@ -367,5 +367,5 @@ rest are recorded above as code-side issues.
 | Promotion sets `notified_at` (business-rules.md in three places)    | `PromoteNextReservation` explicitly does **not** write it; `NotifyMemberOfReadyHold` claims it at send time. The same file described this correctly elsewhere, so it contradicted itself. Stale text from the [016](decisions/016-claim-then-send-with-release-on-failure.md) reversal. | **Corrected**        |
 | `ReserveBook` locks only the book's copies                          | It also locks the **member** row, to stop one member reserving two different books past the limit at once. Reasoning existed only in a code comment.                                                                                                                                    | **Corrected**        |
 | testing.md lists Borrow, Renew, Reserve and Notify contention tests | [`ReturnLockContentionTest`](../tests/Concurrency/ReturnLockContentionTest.php) also exists (3 tests, including _two copies returned at once promote two different members_) and was documented nowhere.                                                                                | **Corrected**        |
-| README and testing.md: "It runs on PostgreSQL"                      | `.env.example` shipped `DB_CONNECTION=sqlite`. Now fixed, with a boot guard behind it ([017](decisions/017-refuse-to-boot-without-row-locking.md)).                                                                                                                                                                                                                                            | **Closed**           |
+| README and testing.md: "It runs on PostgreSQL"                      | `.env.example` shipped `DB_CONNECTION=sqlite`. Now fixed, with a boot guard behind it ([017](decisions/017-refuse-to-boot-without-row-locking.md)).                                                                                                                                     | **Closed**           |
 | "No staff renewal over GraphQL, no desk page for it"                | The desk route exists and is tested; only the page is missing.                                                                                                                                                                                                                          | **Open** — see above |
