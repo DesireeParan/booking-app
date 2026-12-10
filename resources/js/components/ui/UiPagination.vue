@@ -10,18 +10,30 @@ import { index } from '@/routes/books';
  * The wording is translated here rather than taken from Laravel's own
  * pagination links, whose labels arrive HTML-escaped and in English only.
  */
-const props = defineProps<{
-    currentPage: number;
-    lastPage: number;
-    /** The query the page is already filtered by, so paging keeps it. */
-    query: Record<string, string | number | boolean | null>;
-}>();
+/** The query a page link carries: the filters, plus the page number. */
+type PageQuery = Record<string, string | number | boolean | null>;
+
+const props = withDefaults(
+    defineProps<{
+        currentPage: number;
+        lastPage: number;
+        /** The query the page is already filtered by, so paging keeps it. */
+        query: PageQuery;
+        /**
+         * The route the page numbers belong to. Every list that pages passes
+         * its own Wayfinder helper, so this control is not tied to the one
+         * list it was first written for.
+         */
+        route?: (options: { query: PageQuery }) => string;
+    }>(),
+    { route: (options: { query: PageQuery }) => index.url(options) },
+);
 
 const { t } = useTranslations();
 
 function urlForPage(page: number) {
     // Wayfinder owns the path, so the URL survives a change to the route.
-    return index.url({
+    return props.route({
         query: { ...props.query, page: page > 1 ? page : null },
     });
 }

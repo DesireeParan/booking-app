@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\BookController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\LocaleController;
@@ -21,7 +22,7 @@ Route::inertia('/visit-us', 'guest/VisitUs')->name('visit-us');
 Route::post('/locale', LocaleController::class)->name('locale.update');
 
 Route::middleware(['auth'])->group(function (): void {
-    Route::inertia('/dashboard', 'Dashboard')->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::post('/books/{book}/reserve', [ReservationController::class, 'store'])->where('book', '[0-9]{1,18}')->name('books.reserve');
 

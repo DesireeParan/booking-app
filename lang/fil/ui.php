@@ -95,4 +95,94 @@ return [
     'Fewest on shelf' => 'Pinakakaunti sa istante',
     'Newest first' => 'Pinakabago muna',
     'Menu' => 'Menu',
+
+    /*
+     * The signed-in member's own pages: the overview, their loans and their
+     * reservations, and the frame those sit in.
+     */
+    'My loans' => 'Aking mga hiniram',
+    'My reservations' => 'Aking mga reserbasyon',
+    'Your library' => 'Ang iyong aklatan',
+    'Account' => 'Akawnt',
+    'Log out' => 'Mag-log out',
+    'Signed in' => 'Naka-sign in',
+
+    // A loan card.
+    'Untitled' => 'Walang pamagat',
+    'Borrowed' => 'Hiniram noong',
+    'Due date' => 'Takdang petsa ng pagsauli',
+    'Was due' => 'Dapat naisauli noong',
+    'Returned' => 'Naisauli',
+    'Returned on' => 'Naisauli noong',
+    'Renewals' => 'Bilang ng pag-renew',
+    'Barcode' => 'Barcode',
+    'Renew' => 'I-renew',
+    'Due today' => 'Dapat isauli ngayong araw',
+    'Due tomorrow' => 'Dapat isauli bukas',
+    'Due in :count days' => 'Isauli sa loob ng :count na araw',
+    ':count days overdue' => ':count na araw nang lampas sa takda',
+    'Fine owed: ₱:amount' => 'Multang dapat bayaran: ₱:amount',
+    'Payable at the desk.' => 'Bayaran sa desk.',
+
+    // A reservation card.
+    'Ready to collect' => 'Handa nang kunin',
+    'Waiting' => 'Naghihintay',
+    'Collected' => 'Nakuha na',
+    'Cancelled' => 'Kinansela',
+    'Expired' => 'Nag-expire',
+    'Cancel' => 'Kanselahin',
+    'You were told' => 'Ipinaalam noong',
+    'Held until' => 'Nakalaan hanggang',
+    'Collect today — the hold ends after today.' => 'Kunin ngayong araw — matatapos ang paglalaan pagkatapos ng araw na ito.',
+    'Collect by tomorrow, or the copy goes back on the shelf.' => 'Kunin bago matapos ang bukas, kung hindi ay ibabalik sa istante ang kopya.',
+    'Collect within :count days, or the copy goes back on the shelf.' => 'Kunin sa loob ng :count na araw, kung hindi ay ibabalik sa istante ang kopya.',
+    'You are next in line. We will email you when a copy is free.' => 'Ikaw ang susunod sa pila. Ie-email ka namin kapag may kopyang bakante.',
+    'You are number :position in the queue.' => 'Ikaw ang pang-:position sa pila.',
+    'Number :position in the queue' => 'Pang-:position sa pila',
+
+    // The loans page.
+    'Due dates are read on library time (Manila).' => 'Ang mga takdang petsa ay batay sa oras ng aklatan (Maynila).',
+    'Still out' => 'Nakahiram pa',
+    'Overdue' => 'Lampas sa takda',
+    'Can be renewed' => 'Maaaring i-renew',
+    'Fines owed' => 'Multang dapat bayaran',
+    ':count loans' => ':count na hiniram',
+    'Nothing is out at the moment.' => 'Wala kang hiniram sa ngayon.',
+    'Nothing is overdue. Well done.' => 'Walang lampas sa takda. Mahusay.',
+    'Nothing has been returned yet.' => 'Wala pang naisasauli.',
+    'You have not borrowed anything yet.' => 'Wala ka pang nahihiram.',
+
+    // The reservations page.
+    'We email you when a copy is ready. Collection deadlines are library time (Manila).' => 'Ie-email ka namin kapag handa na ang kopya. Ang mga taning sa pagkuha ay batay sa oras ng aklatan (Maynila).',
+    'Still live' => 'Aktibo pa',
+    'Everything' => 'Lahat',
+    'Everything else' => 'Iba pa',
+    ':count reservations' => ':count na reserbasyon',
+    'Nothing is on hold for you right now.' => 'Wala kang nakalaang aklat sa ngayon.',
+    'You have never reserved anything.' => 'Wala ka pang nareserbang aklat kahit kailan.',
+    'Reserve a book when every copy is out, and we will hold the next one for you.' => 'Magpareserba ng aklat kapag wala nang kopya, at ilalaan namin sa iyo ang susunod.',
+
+    // The overview.
+    'Welcome back, :name' => 'Maligayang pagbabalik, :name',
+    'You have :count books overdue. Please return them.' => 'May :count kang aklat na lampas na sa takda. Pakisauli ang mga ito.',
+    'A book you reserved is ready to collect.' => 'Handa nang kunin ang aklat na iyong ipinareserba.',
+    'You have :count books out on loan.' => 'May :count kang aklat na hiniram.',
+    'Nothing is out at the moment. The shelves are waiting.' => 'Wala kang hiniram sa ngayon. Naghihintay ang mga istante.',
+    'On loan' => 'Nakahiram',
+    'Due next' => 'Susunod na isasauli',
+    'Your holds' => 'Iyong mga nakalaan',
+    'All my loans' => 'Lahat ng aking hiniram',
+    'All my reservations' => 'Lahat ng aking reserbasyon',
+
+    // A book's page, as a member sees it: the copies this library owns, and
+    // the reservation a member can place when every one of them is out.
+    'Reserve' => 'Magpareserba',
+    'Copies' => 'Mga kopya',
+    'Status' => 'Katayuan',
+    'On the shelf' => 'Nasa istante',
+    'On hold' => 'Nakalaan',
+    'Lost' => 'Nawawala',
+    'Damaged' => 'Sira',
+    'A copy is on the shelf. Borrow it at the desk — there is no need to reserve.' => 'May kopya sa istante. Hiramin ito sa desk — hindi na kailangang magpareserba.',
+    'Every copy is out. Join the queue and we will email you when one comes back.' => 'Wala nang kopya. Pumila at ie-email ka namin kapag may naibalik na.',
 ];

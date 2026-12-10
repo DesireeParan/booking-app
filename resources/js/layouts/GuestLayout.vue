@@ -83,7 +83,7 @@ const skeletonKind = ref<'grid' | 'page'>('page');
 /** The nav tab a destination path lights up. A book's own page (`/books/1`)
  *  keeps the catalogue tab current, matching what `Show.vue` already passes
  *  as its own `current` prop. */
-function navEntryForPath(pathname: string): typeof props.current {
+function navEntryForPath(pathname: string): typeof props.current | undefined {
     if (pathname === home.url()) {
         return 'home';
     }
@@ -115,7 +115,7 @@ const activeNavEntry = computed(() => pendingNavEntry.value ?? props.current);
 const stopStart = router.on('start', (event: GlobalEvent<'start'>) => {
     const { url, preserveState } = event.detail.visit;
 
-    pendingNavEntry.value = navEntryForPath(url.pathname);
+    pendingNavEntry.value = navEntryForPath(url.pathname) ?? null;
 
     // A visit that preserves state is a page refining its own props — a
     // filter, a sort, a page turn — not a move to a different page. The

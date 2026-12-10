@@ -228,16 +228,21 @@ route exists and works.)_
 
 ### Due dates are not yet rendered on the library clock
 
-**What it is.** Dates in **email** are written on `config('library.timezone')`.
-Dates in the **UI** are not yet guaranteed to be.
+**Closed for the member pages.** `useTranslations` renders every date through
+`formatDate` / `formatDateTime`, both pinned to `Asia/Manila`, and
+`calendarDaysUntil` counts "due in N days" by comparing **calendar dates read
+on the library clock** — the same rule `Loan::isOverdue()` applies
+([008](decisions/008-calendar-days-on-the-library-clock.md)). So a loan due
+7am Tuesday Manila reads as overdue from Tuesday on the page and on the
+server alike, rather than as Monday.
 
-**What could go wrong.** A due date of 7am Tuesday in Manila is stored as 11pm
-Monday UTC and would read as **Monday** if rendered naively. A member told a
-different day from the one they are judged by
-([008](decisions/008-calendar-days-on-the-library-clock.md)) has been misled,
-and would believe they were fined a day early.
+**Still to watch.** The desk screens render no dates at all yet, so there is
+nothing wrong there today — but the rule is not enforced by a test, only by
+the helpers being the convenient option. Any date added to the UI from here
+should go through `formatDate` / `formatDateTime` rather than a bare `Date`,
+whose output follows the reader's own clock.
 
-**When.** Phase 6, as a rule for every date the UI renders.
+**When.** As each remaining screen starts showing dates.
 
 ---
 

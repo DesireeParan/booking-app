@@ -3,12 +3,16 @@
 use App\Enums\Locale;
 
 /**
- * Collect every string the guest components ask for by key.
+ * Collect every string the rendered components ask for by key.
  *
  * The components call `t('...')`, so the keys can be read straight out of
  * the files. A key added to a component without a line to back it would
  * otherwise show up as untranslated English in Filipino, which no other
  * test would notice.
+ *
+ * Both the public pages and the member's own pages are scanned: a member
+ * reading the site in Filipino is owed the same complete translation a
+ * visitor is, and the two share the component folder anyway.
  *
  * @return list<string>
  */
@@ -16,10 +20,16 @@ function guestTranslationKeys(): array
 {
     $roots = [
         resource_path('js/pages/guest'),
+        resource_path('js/pages/my'),
+        resource_path('js/pages/books'),
         resource_path('js/components'),
     ];
 
-    $files = [resource_path('js/layouts/GuestLayout.vue')];
+    $files = [
+        resource_path('js/layouts/GuestLayout.vue'),
+        resource_path('js/layouts/MemberLayout.vue'),
+        resource_path('js/pages/Dashboard.vue'),
+    ];
 
     foreach ($roots as $root) {
         if (! is_dir($root)) {
@@ -100,6 +110,7 @@ test('the Filipino lines are actually translated, not copied English', function 
     $sameOnPurpose = [
         'ISBN',
         'Menu',
+        'Barcode',
         'Availability',
         'A–Z',
         '© :year :library',

@@ -95,4 +95,94 @@ return [
     'Fewest on shelf' => 'Fewest on shelf',
     'Newest first' => 'Newest first',
     'Menu' => 'Menu',
+
+    /*
+     * The signed-in member's own pages: the overview, their loans and their
+     * reservations, and the frame those sit in.
+     */
+    'My loans' => 'My loans',
+    'My reservations' => 'My reservations',
+    'Your library' => 'Your library',
+    'Account' => 'Account',
+    'Log out' => 'Log out',
+    'Signed in' => 'Signed in',
+
+    // A loan card.
+    'Untitled' => 'Untitled',
+    'Borrowed' => 'Borrowed',
+    'Due date' => 'Due date',
+    'Was due' => 'Was due',
+    'Returned' => 'Returned',
+    'Returned on' => 'Returned on',
+    'Renewals' => 'Renewals',
+    'Barcode' => 'Barcode',
+    'Renew' => 'Renew',
+    'Due today' => 'Due today',
+    'Due tomorrow' => 'Due tomorrow',
+    'Due in :count days' => 'Due in :count days',
+    ':count days overdue' => ':count days overdue',
+    'Fine owed: ₱:amount' => 'Fine owed: ₱:amount',
+    'Payable at the desk.' => 'Payable at the desk.',
+
+    // A reservation card.
+    'Ready to collect' => 'Ready to collect',
+    'Waiting' => 'Waiting',
+    'Collected' => 'Collected',
+    'Cancelled' => 'Cancelled',
+    'Expired' => 'Expired',
+    'Cancel' => 'Cancel',
+    'You were told' => 'You were told',
+    'Held until' => 'Held until',
+    'Collect today — the hold ends after today.' => 'Collect today — the hold ends after today.',
+    'Collect by tomorrow, or the copy goes back on the shelf.' => 'Collect by tomorrow, or the copy goes back on the shelf.',
+    'Collect within :count days, or the copy goes back on the shelf.' => 'Collect within :count days, or the copy goes back on the shelf.',
+    'You are next in line. We will email you when a copy is free.' => 'You are next in line. We will email you when a copy is free.',
+    'You are number :position in the queue.' => 'You are number :position in the queue.',
+    'Number :position in the queue' => 'Number :position in the queue',
+
+    // The loans page.
+    'Due dates are read on library time (Manila).' => 'Due dates are read on library time (Manila).',
+    'Still out' => 'Still out',
+    'Overdue' => 'Overdue',
+    'Can be renewed' => 'Can be renewed',
+    'Fines owed' => 'Fines owed',
+    ':count loans' => ':count loans',
+    'Nothing is out at the moment.' => 'Nothing is out at the moment.',
+    'Nothing is overdue. Well done.' => 'Nothing is overdue. Well done.',
+    'Nothing has been returned yet.' => 'Nothing has been returned yet.',
+    'You have not borrowed anything yet.' => 'You have not borrowed anything yet.',
+
+    // The reservations page.
+    'We email you when a copy is ready. Collection deadlines are library time (Manila).' => 'We email you when a copy is ready. Collection deadlines are library time (Manila).',
+    'Still live' => 'Still live',
+    'Everything' => 'Everything',
+    'Everything else' => 'Everything else',
+    ':count reservations' => ':count reservations',
+    'Nothing is on hold for you right now.' => 'Nothing is on hold for you right now.',
+    'You have never reserved anything.' => 'You have never reserved anything.',
+    'Reserve a book when every copy is out, and we will hold the next one for you.' => 'Reserve a book when every copy is out, and we will hold the next one for you.',
+
+    // The overview.
+    'Welcome back, :name' => 'Welcome back, :name',
+    'You have :count books overdue. Please return them.' => 'You have :count books overdue. Please return them.',
+    'A book you reserved is ready to collect.' => 'A book you reserved is ready to collect.',
+    'You have :count books out on loan.' => 'You have :count books out on loan.',
+    'Nothing is out at the moment. The shelves are waiting.' => 'Nothing is out at the moment. The shelves are waiting.',
+    'On loan' => 'On loan',
+    'Due next' => 'Due next',
+    'Your holds' => 'Your holds',
+    'All my loans' => 'All my loans',
+    'All my reservations' => 'All my reservations',
+
+    // A book's page, as a member sees it: the copies this library owns, and
+    // the reservation a member can place when every one of them is out.
+    'Reserve' => 'Reserve',
+    'Copies' => 'Copies',
+    'Status' => 'Status',
+    'On the shelf' => 'On the shelf',
+    'On hold' => 'On hold',
+    'Lost' => 'Lost',
+    'Damaged' => 'Damaged',
+    'A copy is on the shelf. Borrow it at the desk — there is no need to reserve.' => 'A copy is on the shelf. Borrow it at the desk — there is no need to reserve.',
+    'Every copy is out. Join the queue and we will email you when one comes back.' => 'Every copy is out. Join the queue and we will email you when one comes back.',
 ];
