@@ -3,9 +3,235 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
-@theme inline {
+/*
+ * The design tokens, as they are named in the Figma file's variables.
+ *
+ * These are declared inside `@theme` so Tailwind v4 generates a utility for
+ * each one: `--color-bg-page` becomes `bg-bg-page`, `text-bg-page` and so on.
+ * That is the mapping that lets a component name a token instead of a hex
+ * value, so nothing downstream is hardcoded. This project has no
+ * tailwind.config.js; in Tailwind v4 the stylesheet is the config.
+ */
+@theme {
+    /* Surfaces — a warm paper-black, not a true neutral, so the grain reads */
+    --color-bg-page: oklch(16% 0.006 75);
+    --color-bg-surface: oklch(20% 0.007 75);
+    --color-bg-subtle: oklch(23% 0.008 75);
+
+    /* Borders */
+    --color-border-default: oklch(29% 0.008 75);
+    --color-border-strong: oklch(36% 0.009 75);
+
+    /* Text */
+    --color-text-primary: oklch(95% 0.01 85);
+    --color-text-secondary: oklch(70% 0.014 75);
+    --color-text-muted: oklch(50% 0.012 75);
+    --color-text-inverse: oklch(16% 0.006 75);
+    --color-text-link: oklch(80% 0.14 85);
+
+    /* The one call to action — the single saturated colour on the page */
+    --color-action-primary-bg: oklch(80% 0.14 85);
+    --color-action-primary-text: oklch(16% 0.006 75);
+
+    /* Status pairs: a background and the text that sits on it */
+    --color-status-ok-bg: oklch(27% 0.05 150);
+    --color-status-ok-text: oklch(72% 0.14 150);
+    --color-status-warn-bg: oklch(30% 0.05 80);
+    --color-status-warn-text: oklch(80% 0.14 85);
+    --color-status-danger-bg: oklch(28% 0.06 25);
+    --color-status-danger-text: oklch(72% 0.13 25);
+    --color-status-info-bg: oklch(27% 0.05 250);
+    --color-status-info-text: oklch(72% 0.1 250);
+    --color-status-off-bg: oklch(24% 0.006 75);
+    --color-status-off-text: oklch(50% 0.012 75);
+
+    /* Spacing. Tailwind's own scale is kept; these are the steps the
+       design uses, exposed by name so a gap can be spelled `gap-s16`. */
+    --spacing-s4: 4px;
+    --spacing-s8: 8px;
+    --spacing-s12: 12px;
+    --spacing-s16: 16px;
+    --spacing-s24: 24px;
+    --spacing-s32: 32px;
+    --spacing-s48: 48px;
+
+    /* Radius */
+    --radius-r4: 4px;
+    --radius-r8: 8px;
+    --radius-r12: 12px;
+
+    /* Type. Each step carries its line height, so `text-title` sets both. */
+    --text-title: 32px;
+    --text-title--line-height: 40px;
+    --text-title--font-weight: 600;
+
+    --text-heading: 24px;
+    --text-heading--line-height: 32px;
+    --text-heading--font-weight: 600;
+
+    --text-subheading: 18px;
+    --text-subheading--line-height: 26px;
+    --text-subheading--font-weight: 600;
+
+    --text-body-strong: 15px;
+    --text-body-strong--line-height: 22px;
+    --text-body-strong--font-weight: 500;
+
+    --text-body: 14px;
+    --text-body--line-height: 22px;
+    --text-body--font-weight: 400;
+
+    --text-body-medium: 14px;
+    --text-body-medium--line-height: 22px;
+    --text-body-medium--font-weight: 500;
+
+    --text-caption: 12px;
+    --text-caption--line-height: 18px;
+    --text-caption--font-weight: 400;
+
+    --text-caption-medium: 12px;
+    --text-caption-medium--line-height: 16px;
+    --text-caption-medium--font-weight: 500;
+
     --font-sans:
-        Instrument Sans, ui-sans-serif, system-ui, sans-serif,
+        ui-sans-serif, system-ui, -apple-system, sans-serif,
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
+
+    /* Snappy, physical motion. `ease-snap` slows out hard (a press settling)
+       for ordinary hovers and presses; `ease-pop` overshoots slightly, for
+       the handful of moments — a menu opening, a chip going active — that
+       should read as a thing arriving rather than a value changing. Paired
+       with the `duration-120`/`duration-180` utilities Tailwind derives
+       from its numeric scale. */
+    --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/*
+ * The guest pages are dark by design, not by preference, so the page colour
+ * is set here rather than left to a `dark:` variant.
+ */
+@layer base {
+    html {
+        background-color: var(--color-bg-page);
+        color-scheme: dark;
+        font-size: 14px;
+    }
+
+    html,
+    body {
+        height: 100%;
+    }
+
+    * {
+        transition-timing-function: var(--ease-snap);
+    }
+}
+
+/*
+ * Paper texture: a grainy gradient wash plus a fractal-noise film, both
+ * fixed to the viewport so scrolling content doesn't drag the grain with it.
+ * This is what keeps the dark page from reading as one flat fill.
+ */
+@layer base {
+    body.app-paper {
+        position: relative;
+        background-color: var(--color-bg-page);
+        background-image:
+            radial-gradient(
+                ellipse 1200px 800px at 12% -10%,
+                oklch(80% 0.14 85 / 7%),
+                transparent 60%
+            ),
+            radial-gradient(
+                ellipse 1000px 700px at 100% 10%,
+                oklch(45% 0.05 250 / 10%),
+                transparent 55%
+            ),
+            radial-gradient(
+                ellipse 900px 900px at 50% 120%,
+                oklch(30% 0.02 75 / 60%),
+                transparent 60%
+            );
+        background-attachment: fixed;
+    }
+
+    body.app-paper::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        opacity: 0.1;
+        mix-blend-mode: overlay;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        background-size: 180px 180px;
+    }
+
+    #app {
+        position: relative;
+        z-index: 1;
+    }
+}
+
+/*
+ * The entrance a disclosure makes when it opens: a small arc up-and-in
+ * rather than a flat fade, so the eye is pointed at where the new thing
+ * came from (the control that opened it) and follows it into place.
+ */
+@utility animate-pop-in {
+    animation: pop-in 180ms var(--ease-pop);
+}
+
+@keyframes pop-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/*
+ * The skeleton shimmer: a band of light sweeping across a placeholder
+ * block, left to right. This is what tells a visitor the block is
+ * loading rather than empty.
+ */
+@utility animate-shimmer {
+    background-image: linear-gradient(
+        100deg,
+        transparent 30%,
+        oklch(100% 0 0 / 6%) 50%,
+        transparent 70%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+    from {
+        background-position: 150% 0;
+    }
+    to {
+        background-position: -50% 0;
+    }
+}
+
+/*
+ * The guest pages are an application shell: the header and the status strip
+ * stay put and the content region does the scrolling.
+ *
+ * Holding the document to the viewport stops a window scrollbar appearing
+ * beside the content one. It is applied through a class the guest layout
+ * adds to <html>, not to <html> itself, because the signed-in pages and the
+ * authentication screens are ordinary documents that must still scroll.
+ */
+@layer base {
+    html.app-shell,
+    html.app-shell body {
+        overflow: hidden;
+    }
 }

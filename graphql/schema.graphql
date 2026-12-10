@@ -1,22 +1,34 @@
 "A datetime string with format `Y-m-d H:i:s`, e.g. `2018-05-23 13:43:32`."
-scalar DateTime @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
+scalar DateTime
+    @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
 
 "Indicates what fields are available at the top level of a query operation."
 type Query {
-    "Find a single user by an identifying attribute."
+    """
+    Find a single user by an identifying attribute.
+
+    Gated: a User names a member and carries their email address, so this
+    must never answer an anonymous caller.
+    """
     user(
-      "Search by primary key."
-      id: ID @eq @rules(apply: ["prohibits:email", "required_without:email"])
+        "Search by primary key."
+        id: ID
+            @eq
+            @rules(
+                apply: ["prohibits:email", "required_without:email", "integer"]
+            )
 
-      "Search by email address."
-      email: String @eq @rules(apply: ["prohibits:id", "required_without:id", "email"])
-    ): User @find
+        "Search by email address."
+        email: String
+            @eq
+            @rules(apply: ["prohibits:id", "required_without:id", "email"])
+    ): User @find @guard
 
-    "List multiple users."
+    "List multiple users. Gated, for the same reason as `user`."
     users(
-      "Filters by name. Accepts SQL LIKE wildcards `%` and `_`."
-      name: String @where(operator: "like")
-    ): [User!]! @paginate(defaultCount: 10)
+        "Filters by name. Accepts SQL LIKE wildcards `%` and `_`."
+        name: String @where(operator: "like")
+    ): [User!]! @paginate(defaultCount: 10) @guard
 }
 
 "Account of a person who uses this application."
@@ -38,4 +50,282 @@ type User {
 
     "When the account was last updated."
     updated_at: DateTime!
+}
+
+extend type Query {
+    """
+    List books in the catalogue, optionally narrowed by title.
+
+    Public, because the catalogue is public on the web too. What a caller
+    may read of each book is decided field by field on the Book type: the
+    descriptive fields are open, and `copies` is gated.
+    """
+    books(
+        "Matches anywhere in the title, or in the description in the current locale, ignoring case. Applied by the Books builder."
+        search: String @rules(apply: ["max:100"])
+    ): [Book!]!
+        @paginate(defaultCount: 12, builder: "App\\GraphQL\\Queries\\Books")
+
+    "Find a single book by its primary key. Public, on the same terms as `books`."
+    book("Search by primary key." id: ID! @eq @rules(apply: ["integer"])): Book
+        @find
+}
+
+"A title held by the library, of which there may be several physical copies."
+type Book {
+    "Unique primary key."
+    id: ID!
+
+    "The title as it appears on the cover."
+    title: String!
+
+    "International Standard Book Number, when one is known."
+    isbn: String
+
+    "Blurb for the book, in the current locale, falling back to English."
+    description: String @method(name: "translatedDescription")
+
+    "The year this edition was published."
+    published_year: Int
+
+    "Where the cover image is stored, relative to the public disk."
+    cover_path: String
+
+    "The shelf this book is catalogued under."
+    category: Category! @belongsTo
+
+    "Everyone credited with writing the book."
+    authors: [Author!]! @belongsToMany
+
+    """
+    The physical copies the library owns.
+
+    Gated, and it is the only route from the public book queries to a
+    BookCopy. Copies carry barcodes, which are staff information, so a
+    guest asking for this field is refused rather than given an empty list.
+    """
+    copies: [BookCopy!]! @hasMany @guard
+
+    "How many copies the library owns. Public: a count names nobody."
+    copies_count: Int! @count(relation: "copies")
+
+    """
+    How many copies are on the shelf right now. Public, and the way a guest
+    judges availability without seeing the copies themselves.
+    """
+    available_copies_count: Int!
+        @count(relation: "copies", scopes: ["available"])
+
+    "When the record was created."
+    created_at: DateTime!
+
+    "When the record was last updated."
+    updated_at: DateTime!
+}
+
+"Someone who wrote one or more of the library's books."
+type Author {
+    "Unique primary key."
+    id: ID!
+
+    "The author's full name."
+    name: String!
+
+    "Everything of theirs the library holds."
+    books: [Book!]! @belongsToMany
+}
+
+"A shelf heading that books are grouped under."
+type Category {
+    "Unique primary key."
+    id: ID!
+
+    "The category name, in the current locale, falling back to English."
+    name: String @method(name: "translatedName")
+
+    "The books filed under this category."
+    books: [Book!]! @hasMany
+}
+
+"""
+Where a physical copy currently is.
+
+The names are the case names of App\Enums\CopyStatus, because that is what a
+PHP enum serialises to. Adding a case there means adding it here too; a test
+compares the two.
+"""
+enum CopyStatus {
+    "On the shelf and free to borrow."
+    Available
+
+    "Out with a member."
+    OnLoan
+
+    "Kept at the desk for a member's reservation."
+    OnHold
+
+    "Can no longer be found."
+    Lost
+
+    "Too damaged to lend."
+    Damaged
+}
+
+"One physical copy of a book, identified by its barcode."
+type BookCopy {
+    "Unique primary key."
+    id: ID!
+
+    "The barcode printed on the copy's label."
+    barcode: String!
+
+    "Whether the copy is on the shelf, out on loan, held, lost or damaged."
+    status: CopyStatus!
+
+    "The title this copy belongs to."
+    book: Book! @belongsTo
+}
+
+extend type Query {
+    "The loans belonging to the member making the request."
+    myLoans: [Loan!]!
+        @paginate(defaultCount: 10, builder: "App\\GraphQL\\Queries\\MyLoans")
+        @guard
+
+    "The reservations belonging to the member making the request."
+    myReservations: [Reservation!]!
+        @paginate(
+            defaultCount: 10
+            builder: "App\\GraphQL\\Queries\\MyReservations"
+        )
+        @guard
+}
+
+"Indicates what fields are available at the top level of a mutation operation."
+type Mutation {
+    "Lend a copy to a member at the desk. Staff only. Refusals come back as errors carrying the reason in the member's language."
+    borrowBook(
+        "The copy being lent."
+        copyId: ID! @rules(apply: ["integer", "exists:book_copies,id"])
+
+        "The member borrowing it."
+        memberId: ID! @rules(apply: ["integer", "exists:users,id"])
+    ): Loan! @guard @canModel(ability: "checkOut", model: "App\\Models\\Loan")
+
+    "Take a borrowed copy back at the desk. Staff only. Frees the copy, charges a late fine if one is owed, and keeps the copy for the next member waiting. Refusals come back as errors carrying the reason."
+    returnBook(
+        "The loan being returned."
+        loanId: ID! @rules(apply: ["integer", "exists:loans,id"])
+    ): Loan! @guard @canModel(ability: "checkIn", model: "App\\Models\\Loan")
+
+    "Renew one of your own loans, adding the library's renewal period to its current due date. Refusals come back as errors carrying the reason. A loan that does not exist and a loan that is not yours both come back as the same unauthorized error, so ids cannot be probed."
+    renewLoan(
+        "The loan being renewed."
+        loanId: ID! @rules(apply: ["integer"])
+    ): Loan!
+        @guard
+        @canFind(
+            ability: "renew"
+            find: "loanId"
+            model: "App\\Models\\Loan"
+            action: EXCEPTION_NOT_AUTHORIZED
+        )
+
+    "Join the queue for a book. The reservation is always placed for the signed-in member, so there is no member argument and nobody can queue on another member's behalf. Refusals come back as errors carrying the reason."
+    reserveBook(
+        "The book being reserved."
+        bookId: ID! @rules(apply: ["integer", "exists:books,id"])
+    ): Reservation! @guard
+
+    "Cancel a reservation: your own, or any of them if you are staff. A ready hold gives its copy back to the next member waiting, or to the shelf. A reservation that does not exist and one you may not cancel both come back as the same unauthorized error, so ids cannot be probed."
+    cancelReservation(
+        "The reservation being cancelled."
+        reservationId: ID! @rules(apply: ["integer"])
+    ): Reservation!
+        @guard
+        @canFind(
+            ability: "cancel"
+            find: "reservationId"
+            model: "App\\Models\\Reservation"
+            action: EXCEPTION_NOT_AUTHORIZED
+        )
+}
+
+"A copy a member has borrowed, whether it is still out or already back."
+type Loan {
+    "Unique primary key."
+    id: ID!
+
+    "When the copy left the library."
+    borrowed_at: DateTime!
+
+    "When the copy is due back."
+    due_at: DateTime!
+
+    "When the copy came back, if it has."
+    returned_at: DateTime
+
+    "How many times the loan has been renewed so far."
+    renewals: Int!
+
+    "The physical copy that was borrowed."
+    bookCopy: BookCopy! @belongsTo
+
+    "The fine raised against this loan, when there is one."
+    fine: Fine @hasOne
+}
+
+"Money owed on a loan that came back late."
+type Fine {
+    "Unique primary key."
+    id: ID!
+
+    "How much is owed, in the library's currency."
+    amount: String!
+
+    "When the fine was settled, if it has been."
+    paid_at: DateTime
+}
+
+"""
+How far a reservation has got.
+
+The names are the case names of App\Enums\ReservationStatus; see CopyStatus.
+"""
+enum ReservationStatus {
+    "Queueing for a copy."
+    Waiting
+
+    "A copy is being kept at the desk."
+    Ready
+
+    "The member collected the book."
+    Fulfilled
+
+    "The ready copy was not collected in time."
+    Expired
+
+    "The member gave up the reservation."
+    Cancelled
+}
+
+"A member's claim on a book, held in a queue until a copy frees up."
+type Reservation {
+    "Unique primary key."
+    id: ID!
+
+    "Whether the member is waiting, a copy is ready, or the hold has ended."
+    status: ReservationStatus!
+
+    "The member's place in the queue, counting from one. Null unless waiting."
+    queue_position: Int
+
+    "When the member was told a copy was ready."
+    notified_at: DateTime
+
+    "When an uncollected ready copy goes back on the shelf."
+    expires_at: DateTime
+
+    "The title being reserved."
+    book: Book! @belongsTo
 }

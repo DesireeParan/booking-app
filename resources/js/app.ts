@@ -13,7 +13,7 @@ void createInertiaApp({
             },
         });
     },
-    progress: {
-        color: '#4B5563',
-    },
+    // The guest layout shows its own skeleton while a visit is in flight,
+    // so the top-of-page progress bar would be a second, redundant signal.
+    progress: false,
 });
